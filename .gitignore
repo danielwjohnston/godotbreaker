@@ -1,0 +1,80 @@
+# Godot-specific
+
+# Godot 4+ specific
+.godot/
+.godot-cache/
+
+# Godot user settings
+user://
+*.tmp
+
+# Editor-specific
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Build artifacts
+*.exe
+*.pdb
+*.zip
+
+# Export templates
+export_presets.cfg.bak
+*.apk
+*.aab
+*.dmg
+*.app/
+
+# Credentials and secrets
+*.key
+*.pem
+*.p12
+secrets.json
+.env
+.env.local
+
+# Temporary files
+*.log
+*.tmp
+*.bak
+*~
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+
+# Test outputs and coverage
+coverage/
+.coverage
+htmlcov/
+
+# Generated test artifacts
+test_results.xml
+test_output.json
+
+# Build output
+build/
+dist/
+*.app/
+
+# Large files
+*.mp4
+*.mov
+*.avi
+large_assets/
+
+# IDE
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# Node (if used for build tools)
+node_modules/
+package-lock.json
+yarn.lock
