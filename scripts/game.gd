@@ -20,6 +20,9 @@ var powerup_manager
 @onready var ball = %Ball
 @onready var bricks_container = %Bricks
 
+# HUD
+var hud: CanvasLayer
+
 signal score_changed(new_score: int)
 signal lives_changed(new_lives: int)
 signal game_over
@@ -32,6 +35,11 @@ func _ready():
 	powerup_manager = PowerUpScript.new()
 	add_child(powerup_manager)
 	powerup_manager.setup(paddle, ball, self)
+
+	# Initialize HUD
+	hud = load("res://scripts/hud.gd").new()
+	add_child(hud)
+	hud.connect_to_game(self)
 
 	# Connect ball signals
 	ball.ball_lost.connect(_on_ball_lost)
@@ -61,24 +69,38 @@ func _input(event: InputEvent):
 				get_tree().quit()
 
 func _create_test_board():
-	"""Create a simple test board with 16 bricks (4×4 grid)."""
+	"""Create test board with varying difficulty."""
 	bricks_remaining = 0
-	var brick_width = 32.0
-	var brick_height = 16.0
-	var start_x = 64.0
+	var start_x = 40.0
 	var start_y = 40.0
-	var spacing_x = 40.0
+	var spacing_x = 48.0
 	var spacing_y = 24.0
 
-	# 4 rows × 4 columns = 16 bricks
-	for row in range(4):
-		for col in range(4):
-			var brick = _create_brick(
-				start_x + col * spacing_x,
-				start_y + row * spacing_y,
-				"standard"
-			)
-			bricks_remaining += 1
+	# Row 1: Standard (easy)
+	for col in range(4):
+		_create_brick(start_x + col * spacing_x, start_y + 0 * spacing_y, "standard")
+		bricks_remaining += 1
+
+	# Row 2: Mix of standard and multi-hit
+	for col in range(4):
+		var type = "multi_hit" if col % 2 == 0 else "standard"
+		_create_brick(start_x + col * spacing_x, start_y + 1 * spacing_y, type)
+		bricks_remaining += 1
+
+	# Row 3: Denser (standard)
+	for col in range(4):
+		_create_brick(start_x + col * spacing_x, start_y + 2 * spacing_y, "standard")
+		bricks_remaining += 1
+
+	# Row 4: Explosive brick in center for spectacle
+	_create_brick(start_x + 0 * spacing_x, start_y + 3 * spacing_y, "standard")
+	bricks_remaining += 1
+	_create_brick(start_x + 1 * spacing_x, start_y + 3 * spacing_y, "explosive")
+	bricks_remaining += 1
+	_create_brick(start_x + 2 * spacing_x, start_y + 3 * spacing_y, "standard")
+	bricks_remaining += 1
+	_create_brick(start_x + 3 * spacing_x, start_y + 3 * spacing_y, "standard")
+	bricks_remaining += 1
 
 func _create_brick(x: float, y: float, type: String):
 	"""Create a single brick."""
