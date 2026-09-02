@@ -32,18 +32,20 @@ func activate_powerup(powerup_type: int):
 	"""Activate a power-up effect."""
 	var duration = 0.0
 
+	var already_active = effect_timers.has(powerup_type)
+	
 	match powerup_type:
 		PowerUpScript.Type.EXPAND_PADDLE:
-			_expand_paddle()
+			if not already_active: _expand_paddle()
 			duration = 12.0
 		PowerUpScript.Type.SHRINK_PADDLE:
-			_shrink_paddle()
+			if not already_active: _shrink_paddle()
 			duration = 10.0
 		PowerUpScript.Type.SLOW_BALL:
-			_slow_ball()
+			if not already_active: _slow_ball()
 			duration = 8.0
 		PowerUpScript.Type.FAST_BALL:
-			_fast_ball()
+			if not already_active: _fast_ball()
 			duration = 12.0
 		PowerUpScript.Type.EXTRA_LIFE:
 			_extra_life()
@@ -117,8 +119,8 @@ func _reveal_bricks():
 	var start_y = 150.0
 
 	for i in range(3):
-		var x = start_x + randi() % 3 * spacing
-		var y = start_y + randi() % 2 * spacing
+		var x = start_x + game.rng.randi() % 3 * spacing
+		var y = start_y + game.rng.randi() % 2 * spacing
 		var brick = brick_script.new()
 		brick.position = Vector2(x, y)
 		brick.setup("standard")

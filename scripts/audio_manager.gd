@@ -11,6 +11,9 @@ var life_lost_player: AudioStreamPlayer
 var explosion_player: AudioStreamPlayer
 
 func _ready():
+
+	board_complete_player = _create_player("res://audio/board_complete.wav")
+	game_over_player = _create_player("res://audio/game_over.wav")
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	
 	paddle_hit_player = _create_player("res://audio/paddle_hit.wav")
@@ -52,7 +55,7 @@ func play_life_lost():
 	if life_lost_player: life_lost_player.play()
 
 func play_board_complete():
-	pass
+	board_complete_player.play()
 
 func play_game_over():
-	pass
+	game_over_player.play()

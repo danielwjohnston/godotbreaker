@@ -13,7 +13,7 @@ signal collected(type: Type)
 signal expired
 
 func _ready():
-	area_entered.connect(_on_area_entered)
+	body_entered.connect(_on_body_entered)
 	modulate = Color.YELLOW
 	scale = Vector2(0.5, 0.5)
 
@@ -65,9 +65,9 @@ func _physics_process(delta):
 			expired.emit()
 			queue_free()
 
-func _on_area_entered(area):
+func _on_body_entered(body):
 	"""Handle collision with paddle."""
-	if area.name == "Paddle":
+	if body.name == "Paddle":
 		is_falling = false
 		collected.emit(powerup_type)
 		queue_free()

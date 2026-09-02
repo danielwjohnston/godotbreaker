@@ -1,9 +1,8 @@
-extends Area2D
+extends CharacterBody2D
 class_name Ball
 
 # Physics (CRITICAL: deterministic)
-var velocity: Vector2 = Vector2.ZERO
-var speed: float = 200.0  # pixels/frame at 60 FPS
+var speed: float = 200.0  # pixels/second
 var min_speed: float = 200.0
 var max_speed: float = 600.0
 var speed_increment: float = 5.0
@@ -21,31 +20,49 @@ signal brick_hit(brick_pos: Vector2)
 signal paddle_hit(paddle_x: float)
 
 func _ready():
-	area_entered.connect(_on_area_entered)
 	position = Vector2(320, 400)
 	modulate = Color.WHITE
 	scale = Vector2(1, 1)
 
-	# Create collision shape (circle)
 	var shape = CircleShape2D.new()
 	shape.radius = 4.0
 	var collision_shape = CollisionShape2D.new()
 	collision_shape.shape = shape
 	add_child(collision_shape)
 
-	# Create visual circle
 	var circle = ColorRect.new()
 	circle.color = Color.YELLOW
 	circle.size = Vector2(8, 8)
 	circle.position = Vector2(-4, -4)
 	add_child(circle)
 
+func reset_position(paddle_x: float):
+	"""Reset to paddle position, inactive."""
+	is_active = false
+	velocity = Vector2.ZERO
+	position = Vector2(paddle_x, 460)
+
 func _physics_process(delta):
 	if not is_active:
 		return
 
-	# Deterministic motion (no delta time multiplication; frame-based)
-	position += velocity
+	# Deterministic motion with proper continuous collision detection via move_and_collide
+	var collision = move_and_collide(velocity * delta)
+	
+	if collision:
+		var collider = collision.get_collider()
+		
+		# Resolve Paddle explicitly
+		if collider.name == "Paddle":
+			launch_from_paddle(collider.position.x)
+			paddle_hit.emit(collider.position.x)
+		# Resolve Bricks
+		elif collider.has_method("take_damage"):
+			_handle_brick_collision(collider, collision.get_normal())
+			brick_hit.emit(collider.position)
+		else:
+			# General bounce for walls or unknown
+			velocity = velocity.bounce(collision.get_normal())
 
 	# Check loss condition
 	if position.y > loss_threshold:
@@ -53,100 +70,54 @@ func _physics_process(delta):
 		ball_lost.emit()
 		return
 
-	# Enforce playfield bounds (walls)
+	# Enforce playfield bounds (walls) in case they were missed by move_and_collide (failsafe)
 	if position.x < 5:
-		_reflect_vertical()
+		velocity.x = abs(velocity.x)
 		position.x = 5
 	elif position.x > playfield_bounds.size.x - 5:
-		_reflect_vertical()
+		velocity.x = -abs(velocity.x)
 		position.x = playfield_bounds.size.x - 5
-
+		
 	if position.y < 5:
-		_reflect_horizontal()
+		velocity.y = abs(velocity.y)
 		position.y = 5
 
 func launch_from_paddle(paddle_x: float):
-	"""Launch ball from paddle with deterministic angle based on impact zone."""
 	is_active = true
 	collision_count = 0
-	speed = min_speed
-
-	# Impact zone: 0.0 (left) to 1.0 (right) on paddle
-	# Paddle is ~60px wide, centered at paddle_x
+	
 	var paddle_width = 60.0
 	var left_edge = paddle_x - paddle_width / 2.0
 	var right_edge = paddle_x + paddle_width / 2.0
 
-	# Clamp impact to paddle bounds
-	var impact_x = clamp(paddle_x, left_edge, right_edge)
+	var impact_x = clamp(position.x, left_edge, right_edge)
 	var impact_zone = (impact_x - left_edge) / paddle_width
 
-	# Map impact zone to angle: -60° (left) to +60° (right)
 	var angle_deg = lerp(-60.0, 60.0, impact_zone)
-	var angle_rad = deg_to_rad(angle_deg)
+	# For top launch, 0 degrees is straight UP. So -90 degrees in Godot coords.
+	# Wait, in Godot, Up is -Y. 
+	# A standard angle in radians: cos(a), sin(a). 
+	# If we want straight up to be -Y and X=0, angle is -PI/2.
+	# Let's map impact_zone [0, 1] to [-150 deg, -30 deg], where -90 is straight up.
+	# Or just:
+	var angle_rad = deg_to_rad(-90.0 + angle_deg)
 
-	# Set velocity with minimum vertical component
-	var new_vel = Vector2(cos(angle_rad), -sin(angle_rad)) * speed
-	_enforce_minimum_vertical(new_vel)
-	velocity = new_vel
+	velocity = Vector2(cos(angle_rad), sin(angle_rad)) * speed
+	_enforce_minimum_vertical()
 
-func _reflect_vertical():
-	"""Reflect off left/right wall."""
-	velocity.x = -velocity.x
-
-func _reflect_horizontal():
-	"""Reflect off top wall."""
-	velocity.y = -velocity.y
-
-func _enforce_minimum_vertical(vel: Vector2):
-	"""Ensure velocity has minimum vertical component."""
-	if abs(vel.y) < min_vertical_component * speed:
-		vel.y = sign(vel.y if vel.y != 0 else -1) * (min_vertical_component * speed)
-
-func _on_area_entered(area):
-	"""Handle collisions with paddle and bricks."""
-	if not is_active:
-		return
-
-	# Paddle collision - check by name since we don't have type checking
-	if area.name == "Paddle":
-		launch_from_paddle(area.position.x)
-		paddle_hit.emit(area.position.x)
-		return
-
-	# Brick collision - check for take_damage method
-	if area.has_method("take_damage"):
-		_handle_brick_collision(area)
-		brick_hit.emit(area.position)
-
-func _handle_brick_collision(brick):
-	"""Bounce off brick and increment speed."""
-	# Determine impact side
-	var relative_pos = (position - brick.position).normalized()
-
-	# Simple reflection: use relative position to determine normal
-	if abs(relative_pos.x) > abs(relative_pos.y):
-		# Hit left or right
-		_reflect_vertical()
-	else:
-		# Hit top or bottom
-		_reflect_horizontal()
-
-	# Increment speed
+func _handle_brick_collision(brick, normal: Vector2):
 	collision_count += 1
-	speed = clamp(speed + speed_increment, min_speed, max_speed)
-	velocity = velocity.normalized() * speed
+	if collision_count % 10 == 0:
+		speed = min(speed + speed_increment, max_speed)
+	
+	velocity = velocity.bounce(normal).normalized() * speed
+	_enforce_minimum_vertical()
+	
+	brick.take_damage(1)
 
-	# Ensure minimum vertical component
-	_enforce_minimum_vertical(velocity)
-
-	# Damage brick
-	brick.take_damage()
-
-func reset_position(paddle_x: float):
-	"""Reset ball to rest on paddle."""
-	is_active = false
-	collision_count = 0
-	speed = min_speed
-	position = Vector2(paddle_x, 440)
-	velocity = Vector2.ZERO
+func _enforce_minimum_vertical():
+	var min_y = min_vertical_component * speed
+	if abs(velocity.y) < min_y:
+		velocity.y = min_y * sign(velocity.y if velocity.y != 0 else -1)
+		# re-normalize to maintain constant speed
+		velocity = velocity.normalized() * speed

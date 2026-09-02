@@ -1,4 +1,4 @@
-extends Area2D
+extends AnimatableBody2D
 class_name Paddle
 
 # Paddle dimensions

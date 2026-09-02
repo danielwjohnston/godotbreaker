@@ -17,12 +17,14 @@ var score: int = 0
 var lives: int = 3
 var bricks_remaining: int = 0
 var is_game_over: bool = false
+var is_board_complete_flag: bool = false
 var current_level: int = 1
 var board_generator
 var campaign_manager
 var use_campaign_mode: bool = false
 
 # Managers
+var rng = RandomNumberGenerator.new()
 var audio_manager
 var powerup_manager
 
@@ -43,6 +45,12 @@ signal lives_changed(new_lives: int)
 signal game_over
 
 func _ready():
+	rng.seed = hash("DXBALL")
+
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if has_node("Playfield"):
+		$Playfield.process_mode = Node.PROCESS_MODE_PAUSABLE
+
 	# Initialize Camera for screen shake
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -95,7 +103,19 @@ func _ready():
 	# Start game
 	_reset_ball()
 
+
 func _input(event: InputEvent):
+	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
+		get_tree().paused = not get_tree().paused
+		if get_tree().paused:
+			hud.show_message("PAUSED", 9999.0, Color.YELLOW)
+		else:
+			hud.show_message("", 0.0)
+			
+	if get_tree().paused:
+		return
+		
+
 	"""Handle game input."""
 	if event is InputEventKey and event.pressed:
 		match event.keycode:
@@ -108,6 +128,7 @@ func _input(event: InputEvent):
 				get_tree().quit()
 
 func _create_test_board():
+	is_board_complete_flag = false
 	"""Create board - use campaign or progression."""
 	bricks_remaining = 0
 
@@ -206,6 +227,8 @@ func _reset_ball():
 	ball.reset_position(paddle.position.x)
 
 func _on_ball_lost():
+	if is_board_complete_flag or is_game_over:
+		return
 	"""Handle ball loss."""
 	lives -= 1
 	lives_changed.emit(lives)
@@ -236,7 +259,7 @@ func _on_brick_destroyed(brick):
 	shake_screen(brick.points / 10.0)
 
 	# Randomly spawn power-ups (30% chance)
-	if randf() < 0.3:
+	if rng.randf() < 0.3:
 		_spawn_powerup_at(brick.position)
 
 	if bricks_remaining <= 0:
@@ -265,6 +288,8 @@ func _spawn_powerup_at(position: Vector2):
 	audio_manager.play_powerup_spawn()
 
 func _board_complete():
+	is_board_complete_flag = true
+	ball.is_active = false
 	"""Handle board completion."""
 	score += 1000
 	score_changed.emit(score)
@@ -337,8 +362,8 @@ func _process(delta):
 			camera.position = Vector2(0, 0)
 		else:
 			camera.position = Vector2(
-				randf_range(-shake_intensity, shake_intensity),
-				randf_range(-shake_intensity, shake_intensity)
+				rng.randf_range(-shake_intensity, shake_intensity),
+				rng.randf_range(-shake_intensity, shake_intensity)
 			)
 
 

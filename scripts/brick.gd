@@ -1,4 +1,4 @@
-extends Area2D
+extends StaticBody2D
 class_name Brick
 
 # Brick properties
@@ -14,7 +14,7 @@ signal destroyed(brick: Brick)
 signal damaged(brick: Brick)
 
 func _ready():
-	area_entered.connect(_on_area_entered)
+	pass # Collision handled by ball
 	position = position  # Ensure position is set from scene
 
 	# Set up visual
