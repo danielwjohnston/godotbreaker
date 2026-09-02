@@ -9,13 +9,15 @@ var powerup_spawn_player: AudioStreamPlayer
 var powerup_collect_player: AudioStreamPlayer
 var life_lost_player: AudioStreamPlayer
 var explosion_player: AudioStreamPlayer
+var board_complete_player: AudioStreamPlayer
+var game_over_player: AudioStreamPlayer
 
 func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
 
 	board_complete_player = _create_player("res://audio/board_complete.wav")
 	game_over_player = _create_player("res://audio/game_over.wav")
-	process_mode = Node.PROCESS_MODE_ALWAYS
-	
+
 	paddle_hit_player = _create_player("res://audio/paddle_hit.wav")
 	wall_hit_player = _create_player("res://audio/wall_hit.wav")
 	brick_hit_player = _create_player("res://audio/brick_hit.wav")
@@ -55,7 +57,10 @@ func play_life_lost():
 	if life_lost_player: life_lost_player.play()
 
 func play_board_complete():
-	board_complete_player.play()
+	if board_complete_player: board_complete_player.play()
 
 func play_game_over():
-	game_over_player.play()
+	if game_over_player: game_over_player.play()
+
+func play_explosion():
+	if explosion_player: explosion_player.play()

@@ -1,6 +1,5 @@
 ; Engine configuration file.
-; It's best edited using the editor UI and not directly,
-; since the parameters that go here are not all obvious.
+; It's best edited using the editor UI and not all obvious.
 
 config_version=5
 
@@ -11,6 +10,21 @@ config/version="0.1.0-dev"
 config/description="An original arcade brick-breaker inspired by DX-Ball"
 run/main_scene="res://scenes/game.tscn"
 
+[display]
+
+window/size/viewport_width=640
+window/size/viewport_height=480
+window/size/window_width_override=1280
+window/size/window_height_override=960
+window/stretch/mode="canvas_items"
+window/stretch/aspect="keep"
+
 [physics]
 
 2d/physics_engine="GodotPhysics2D"
+common/physics_ticks_per_second=60
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+environment/defaults/default_clear_color=Color(0.08, 0.08, 0.11, 1)

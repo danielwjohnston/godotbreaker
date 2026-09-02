@@ -1,371 +1,368 @@
 extends Node
 class_name Game
 
-# Preload scripts
-var BrickScript = preload("res://scripts/brick.gd")
-var PowerUpScript = preload("res://scripts/powerup.gd")
-var PowerUpManagerScript = preload("res://scripts/powerup_manager.gd")
-var AudioManagerScript = preload("res://scripts/audio_manager.gd")
-var HUDScript = preload("res://scripts/hud.gd")
-var GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
-var BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
-var BoardGeneratorScript = preload("res://scripts/board_generator.gd")
-var CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
+## Top-level game orchestration: board lifecycle, scoring, lives, transitions.
+##
+## Simulation state (score/lives/bricks) is kept independent of presentation
+## (particles, shake, sound) so headless tests can assert behaviour without a
+## renderer — see scripts/gameplay_test.gd.
 
-# Game state
+const BrickScript = preload("res://scripts/brick.gd")
+const PowerUpScript = preload("res://scripts/powerup.gd")
+const PowerUpManagerScript = preload("res://scripts/powerup_manager.gd")
+const AudioManagerScript = preload("res://scripts/audio_manager.gd")
+const HUDScript = preload("res://scripts/hud.gd")
+const GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
+const BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
+const BoardGeneratorScript = preload("res://scripts/board_generator.gd")
+const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
+
+const STARTING_LIVES := 3
+const BOARD_CLEAR_BONUS := 1000
+const POWERUP_DROP_CHANCE := 0.24
+const EXPLOSION_RADIUS := 46.0
+const BOARD_TRANSITION_DELAY := 1.6
+
+## REVEAL_BRICKS is deliberately absent: it has no honest implementation yet
+## (there are no hidden bricks to reveal), so it is not dropped rather than
+## shipped doing something unrelated.
+const DROPPABLE_POWERUPS := [
+	PowerUpScript.Type.EXPAND_PADDLE,
+	PowerUpScript.Type.SHRINK_PADDLE,
+	PowerUpScript.Type.SLOW_BALL,
+	PowerUpScript.Type.FAST_BALL,
+	PowerUpScript.Type.EXTRA_LIFE,
+	PowerUpScript.Type.MULTIBALL,
+]
+
 var score: int = 0
-var lives: int = 3
+var lives: int = STARTING_LIVES
 var bricks_remaining: int = 0
 var is_game_over: bool = false
 var is_board_complete_flag: bool = false
 var current_level: int = 1
+var use_campaign_mode: bool = true
+
+var rng := RandomNumberGenerator.new()
 var board_generator
 var campaign_manager
-var use_campaign_mode: bool = false
-
-# Managers
-var rng = RandomNumberGenerator.new()
 var audio_manager
 var powerup_manager
 
-# References
+@onready var playfield: Node2D = $Playfield
 @onready var paddle = %Paddle
 @onready var ball = %Ball
-@onready var bricks_container = %Bricks
+@onready var bricks_container: Node2D = %Bricks
 
-# HUD
 var camera: Camera2D
 var shake_intensity: float = 0.0
 var shake_decay: float = 5.0
-var hud: CanvasLayer
-var game_over_screen: CanvasLayer
+var hud
+var game_over_screen
+
+var _explosion_queue: Array = []
+var _resolving_explosions: bool = false
 
 signal score_changed(new_score: int)
 signal lives_changed(new_lives: int)
+signal level_changed(level: int)
 signal game_over
 
 func _ready():
 	rng.seed = hash("DXBALL")
 
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	if has_node("Playfield"):
-		$Playfield.process_mode = Node.PROCESS_MODE_PAUSABLE
+	playfield.process_mode = Node.PROCESS_MODE_PAUSABLE
 
-	# Initialize Camera for screen shake
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
-	camera.position = Vector2(0, 0)
 	add_child(camera)
 
-	# Initialize managers
 	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
 
-	powerup_manager = PowerUpManagerScript.new()
-	add_child(powerup_manager)
-	powerup_manager.setup(paddle, ball, self)
-
-	# Initialize HUD
 	hud = HUDScript.new()
 	add_child(hud)
 	hud.connect_to_game(self)
 
-	# Initialize Game Over Screen
 	game_over_screen = GameOverScreenScript.new()
 	add_child(game_over_screen)
 	game_over_screen.visible = false
 
-	# Initialize Campaign Mode (optional)
+	powerup_manager = PowerUpManagerScript.new()
+	add_child(powerup_manager)
+	powerup_manager.setup(paddle, ball, self)
+	powerup_manager.powerup_activated.connect(_on_powerup_activated)
+	powerup_manager.powerup_expired.connect(_on_powerup_expired)
+
 	if use_campaign_mode:
 		campaign_manager = CampaignManagerScript.new()
 		add_child(campaign_manager)
 		campaign_manager.start_level(current_level)
 		board_generator = campaign_manager.board_generator
-		# Display level info on HUD
-		var level_name = campaign_manager.get_level_name(current_level)
-		hud.set_level_display(level_name)
 	else:
 		board_generator = BoardGeneratorScript.new()
 		add_child(board_generator)
 
-	# Connect ball signals
-	ball.ball_lost.connect(_on_ball_lost)
-	ball.brick_hit.connect(_on_brick_hit)
-	ball.paddle_hit.connect(_on_paddle_hit)
+	_connect_primary_ball(ball)
 
-	# Connect power-up signals
-	powerup_manager.powerup_activated.connect(_on_powerup_activated)
-	powerup_manager.powerup_expired.connect(_on_powerup_expired)
+	score_changed.emit(score)
+	lives_changed.emit(lives)
 
-	# Create test board
-	_create_test_board()
+	build_board()
+	reset_ball()
 
-	# Start game
-	_reset_ball()
-
+func _connect_primary_ball(b):
+	b.is_primary = true
+	if not b.ball_lost.is_connected(_on_ball_lost):
+		b.ball_lost.connect(_on_ball_lost)
+	if not b.brick_hit.is_connected(_on_brick_hit):
+		b.brick_hit.connect(_on_brick_hit)
+	if not b.paddle_hit.is_connected(_on_paddle_hit):
+		b.paddle_hit.connect(_on_paddle_hit)
+	if not b.wall_hit.is_connected(_on_wall_hit):
+		b.wall_hit.connect(_on_wall_hit)
 
 func _input(event: InputEvent):
-	if event.is_action_pressed("ui_cancel") or (event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE):
-		get_tree().paused = not get_tree().paused
-		if get_tree().paused:
-			hud.show_message("PAUSED", 9999.0, Color.YELLOW)
-		else:
-			hud.show_message("", 0.0)
-			
-	if get_tree().paused:
-		return
-		
-
-	"""Handle game input."""
-	if event is InputEventKey and event.pressed:
+	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_SPACE:
-				if not ball.is_active:
-					_launch_ball()
-			KEY_R:
-				get_tree().reload_current_scene()
 			KEY_ESCAPE:
+				# ESC toggles pause only. It previously ALSO fell through to
+				# get_tree().quit(), so pausing killed the game.
+				_toggle_pause()
+				return
+			KEY_Q:
 				get_tree().quit()
+				return
+			KEY_R:
+				get_tree().paused = false
+				get_tree().reload_current_scene()
+				return
+			KEY_SPACE:
+				if get_tree().paused:
+					return
+				if is_game_over:
+					get_tree().reload_current_scene()
+				elif not ball.is_active:
+					launch_ball()
+				return
 
-func _create_test_board():
-	is_board_complete_flag = false
-	"""Create board - use campaign or progression."""
-	bricks_remaining = 0
-
-	if use_campaign_mode:
-		bricks_remaining = board_generator.create_board(current_level, bricks_container, self)
+func _toggle_pause():
+	get_tree().paused = not get_tree().paused
+	if get_tree().paused:
+		hud.show_message("PAUSED", 9999.0, Color(1, 0.9, 0.3))
 	else:
-		# Progression mode: cycle through boards
-		var board_num = int(score / 1000) % 3
-		match board_num:
-			0:
-				_create_board_basic()
-			1:
-				_create_board_multi_hit()
-			2:
-				_create_board_explosive()
+		hud.clear_message()
 
-func _create_board_basic():
-	"""Basic board: simple progression."""
-	bricks_remaining = 0
-	var start_x = 40.0
-	var start_y = 40.0
-	var spacing_x = 48.0
-	var spacing_y = 24.0
+# ---------------------------------------------------------------- board setup
 
-	# Row 1: Standard (easy)
-	for col in range(4):
-		_create_brick(start_x + col * spacing_x, start_y + 0 * spacing_y, "standard")
-		bricks_remaining += 1
+func build_board():
+	is_board_complete_flag = false
+	for child in bricks_container.get_children():
+		child.queue_free()
+	bricks_remaining = board_generator.create_board(current_level, bricks_container, self)
+	level_changed.emit(current_level)
+	if hud:
+		hud.set_level_display("Level %d" % current_level)
 
-	# Row 2: Mix of standard and multi-hit
-	for col in range(4):
-		var type = "multi_hit" if col % 2 == 0 else "standard"
-		_create_brick(start_x + col * spacing_x, start_y + 1 * spacing_y, type)
-		bricks_remaining += 1
+func launch_ball():
+	ball.launch(paddle.position.x)
 
-	# Row 3: Denser (standard)
-	for col in range(4):
-		_create_brick(start_x + col * spacing_x, start_y + 2 * spacing_y, "standard")
-		bricks_remaining += 1
-
-	# Row 4: Explosive brick in center for spectacle
-	_create_brick(start_x + 0 * spacing_x, start_y + 3 * spacing_y, "standard")
-	bricks_remaining += 1
-	_create_brick(start_x + 1 * spacing_x, start_y + 3 * spacing_y, "explosive")
-	bricks_remaining += 1
-	_create_brick(start_x + 2 * spacing_x, start_y + 3 * spacing_y, "standard")
-	bricks_remaining += 1
-	_create_brick(start_x + 3 * spacing_x, start_y + 3 * spacing_y, "standard")
-	bricks_remaining += 1
-
-func _create_board_multi_hit():
-	"""Multi-hit challenge: harder durability."""
-	bricks_remaining = 0
-	var start_x = 40.0
-	var start_y = 40.0
-	var spacing_x = 48.0
-	var spacing_y = 24.0
-
-	# Rows of multi-hit bricks
-	for row in range(4):
-		for col in range(4):
-			var type = "multi_hit"
-			_create_brick(start_x + col * spacing_x, start_y + row * spacing_y, type)
-			bricks_remaining += 1
-
-func _create_board_explosive():
-	"""Explosive challenge: chain reactions."""
-	bricks_remaining = 0
-	var start_x = 40.0
-	var start_y = 40.0
-	var spacing_x = 48.0
-	var spacing_y = 24.0
-
-	# Pattern with explosive bricks
-	for row in range(4):
-		for col in range(4):
-			var type = "explosive" if (row + col) % 2 == 0 else "standard"
-			_create_brick(start_x + col * spacing_x, start_y + row * spacing_y, type)
-			bricks_remaining += 1
-
-func _create_brick(x: float, y: float, type: String):
-	"""Create a single brick."""
-	var brick = BrickScript.new()
-	brick.position = Vector2(x, y)
-	brick.setup(type)
-	brick.destroyed.connect(_on_brick_destroyed)
-	bricks_container.add_child(brick)
-	return brick
-
-func _launch_ball():
-	"""Launch ball from paddle."""
-	ball.launch_from_paddle(paddle.position.x)
-
-func _reset_ball():
-	"""Reset ball to paddle position."""
+func reset_ball():
 	ball.reset_position(paddle.position.x)
 
-func _on_ball_lost():
+func grant_extra_life():
+	lives += 1
+	lives_changed.emit(lives)
+
+# ------------------------------------------------------------------- ball I/O
+
+func _on_paddle_hit(_paddle_x: float):
+	audio_manager.play_paddle_hit()
+
+func _on_wall_hit():
+	audio_manager.play_wall_hit()
+
+func _on_brick_hit(_brick):
+	pass  # damage/destroy signals carry the outcome
+
+func _on_ball_lost(_lost_ball):
+	"""Primary ball left play.
+
+	INVARIANT (docs/INVARIANTS.md): a life is lost only when NO ball remains.
+	With multiball active, losing one ball must promote a survivor instead of
+	costing a life.
+	"""
 	if is_board_complete_flag or is_game_over:
 		return
-	"""Handle ball loss."""
+
+	var survivor = powerup_manager.take_alive_extra_ball()
+	if survivor != null:
+		ball = survivor
+		powerup_manager.ball = survivor
+		_connect_primary_ball(survivor)
+		return
+
 	lives -= 1
 	lives_changed.emit(lives)
+	audio_manager.play_life_lost()
+	powerup_manager.clear_all()
 
 	if lives <= 0:
 		_game_over()
-	else:
-		await get_tree().create_timer(0.5).timeout
-		_reset_ball()
+		return
 
-func _on_brick_hit(_brick_pos: Vector2):
-	"""Handle ball hitting brick (physics handled by ball/brick)."""
-	pass
+	await get_tree().create_timer(0.6).timeout
+	if not is_game_over and not is_board_complete_flag:
+		reset_ball()
 
-func _on_paddle_hit(_paddle_x: float):
-	"""Handle paddle hit."""
-	audio_manager.play_paddle_hit()
+# ------------------------------------------------------------------ scoring
+
+func _on_brick_damaged(_brick):
+	audio_manager.play_brick_damaged()
 
 func _on_brick_destroyed(brick):
-	"""Handle brick destruction."""
 	score += brick.points
 	score_changed.emit(score)
 	bricks_remaining -= 1
+
 	audio_manager.play_brick_destroyed()
+	_spawn_explosion_effect(brick.position, brick.color)
+	shake_screen(minf(brick.points / 10.0, 6.0))
 
-	# Spawn explosion effect
-	_spawn_explosion_at(brick.position, brick.color)
-	shake_screen(brick.points / 10.0)
+	if brick.brick_type == "explosive":
+		_explosion_queue.append(brick.position)
+		audio_manager.play_explosion()
 
-	# Randomly spawn power-ups (30% chance)
-	if rng.randf() < 0.3:
-		_spawn_powerup_at(brick.position)
+	if rng.randf() < POWERUP_DROP_CHANCE:
+		_drop_powerup(brick.position)
 
-	if bricks_remaining <= 0:
+	_resolve_explosions()
+
+	if bricks_remaining <= 0 and not _resolving_explosions:
 		_board_complete()
 
-func _spawn_explosion_at(position: Vector2, color: Color = Color.WHITE):
-	"""Spawn brick destruction explosion effect."""
-	var explosion = BrickExplosionScript.new()
-	explosion.start_color = color
-	explosion.position = position
-	bricks_container.add_child(explosion)
+func _resolve_explosions():
+	"""Deterministic chain propagation (docs: explosion semantics).
 
-func _spawn_powerup_at(position: Vector2):
-	"""Spawn a random power-up at given position."""
+	Bricks are damaged in a stable order (top-to-bottom, left-to-right) so the
+	same board always produces the same chain, and re-entrant destroyed signals
+	enqueue rather than recurse.
+	"""
+	if _resolving_explosions:
+		return
+	_resolving_explosions = true
+
+	while not _explosion_queue.is_empty():
+		var origin: Vector2 = _explosion_queue.pop_front()
+		var neighbours: Array = []
+		for child in bricks_container.get_children():
+			if child is Brick and not child.is_destroyed and not child.is_indestructible():
+				if child.position.distance_to(origin) <= EXPLOSION_RADIUS:
+					neighbours.append(child)
+		neighbours.sort_custom(func(a, b):
+			if a.position.y == b.position.y:
+				return a.position.x < b.position.x
+			return a.position.y < b.position.y)
+		for n in neighbours:
+			if is_instance_valid(n) and not n.is_destroyed:
+				n.take_damage(1)
+
+	_resolving_explosions = false
+
+func _drop_powerup(at_position: Vector2):
 	var powerup = PowerUpScript.new()
-	powerup.position = position
-	bricks_container.add_child(powerup)
-
-	# Random power-up type
-	var types = [0, 1, 2, 3, 4]  # Exclude MULTIBALL/REVEAL for now
-	var random_type = types[randi() % types.size()]
-	powerup.setup(random_type)
-
-	# Connect collection
-	powerup.collected.connect(func(type): powerup_manager.activate_powerup(type))
+	powerup.position = at_position
+	playfield.add_child(powerup)
+	powerup.setup(DROPPABLE_POWERUPS[rng.randi() % DROPPABLE_POWERUPS.size()])
+	powerup.collected.connect(powerup_manager.activate_powerup)
 	audio_manager.play_powerup_spawn()
 
+func _spawn_explosion_effect(at_position: Vector2, color: Color):
+	var fx = BrickExplosionScript.new()
+	fx.start_color = color
+	fx.position = at_position
+	playfield.add_child(fx)
+
+# ------------------------------------------------------------- board / defeat
+
 func _board_complete():
+	if is_board_complete_flag:
+		return
 	is_board_complete_flag = true
+
 	ball.is_active = false
-	"""Handle board completion."""
-	score += 1000
+	score += BOARD_CLEAR_BONUS
 	score_changed.emit(score)
 	audio_manager.play_board_complete()
-
-	await get_tree().create_timer(2.0).timeout
+	hud.show_message("BOARD CLEAR", 1.4, Color(0.5, 1.0, 0.6))
 
 	if use_campaign_mode and campaign_manager:
 		campaign_manager.complete_level(score)
 
-	# Clear existing bricks
-	for child in bricks_container.get_children():
-		child.queue_free()
+	await get_tree().create_timer(BOARD_TRANSITION_DELAY).timeout
+	if is_game_over:
+		return
 
-	if use_campaign_mode:
-		# Load next campaign level
+	powerup_manager.clear_all()
+	current_level += 1
+	if use_campaign_mode and campaign_manager:
 		campaign_manager.next_level()
-		_create_test_board()
-	else:
-		# Progression mode: cycle boards
-		_create_test_board()
+		current_level = campaign_manager.current_level
 
-	_reset_ball()
-
-func _on_powerup_activated(powerup_type: int, duration: float):
-	"""Handle power-up activation."""
-	audio_manager.play_powerup_collect()
-	print("Power-up activated: type=%d duration=%.1f" % [powerup_type, duration])
-	
-	var powerup_names = {
-		0: "EXPAND PADDLE",
-		1: "SHRINK PADDLE",
-		2: "SLOW BALL",
-		3: "FAST BALL",
-		4: "EXTRA LIFE",
-		5: "MULTIBALL",
-		6: "REVEAL BRICKS"
-	}
-	var name = powerup_names.get(powerup_type, "POWER-UP")
-	var color = Color.CYAN
-	if powerup_type == 1 or powerup_type == 3:
-		color = Color.RED
-	elif powerup_type == 4:
-		color = Color.GREEN
-	hud.show_message(name, 2.0, color)
-
-
-func _on_powerup_expired(powerup_type: int):
-	"""Handle power-up expiration."""
-	print("Power-up expired: type=%d" % powerup_type)
+	build_board()
+	reset_ball()
 
 func _game_over():
-	"""Handle game over."""
+	if is_game_over:
+		return
 	is_game_over = true
 	ball.is_active = false
+	powerup_manager.clear_all()
 	audio_manager.play_game_over()
 	game_over.emit()
 	game_over_screen.show_game_over(score)
-	print("GAME OVER - Final Score: ", score)
 
+# ------------------------------------------------------------- power-up hooks
+
+func _on_powerup_activated(powerup_type: int, _duration: float):
+	audio_manager.play_powerup_collect()
+	hud.show_message(_powerup_label(powerup_type), 1.4, _powerup_color(powerup_type))
+
+func _on_powerup_expired(_powerup_type: int):
+	pass
+
+func _powerup_label(t: int) -> String:
+	match t:
+		PowerUpScript.Type.EXPAND_PADDLE: return "WIDE PADDLE"
+		PowerUpScript.Type.SHRINK_PADDLE: return "NARROW PADDLE"
+		PowerUpScript.Type.SLOW_BALL: return "SLOW BALL"
+		PowerUpScript.Type.FAST_BALL: return "FAST BALL"
+		PowerUpScript.Type.EXTRA_LIFE: return "EXTRA LIFE"
+		PowerUpScript.Type.MULTIBALL: return "MULTIBALL"
+	return "POWER-UP"
+
+func _powerup_color(t: int) -> Color:
+	match t:
+		PowerUpScript.Type.SHRINK_PADDLE, PowerUpScript.Type.FAST_BALL:
+			return Color(1.0, 0.45, 0.45)
+		PowerUpScript.Type.EXTRA_LIFE:
+			return Color(0.5, 1.0, 0.6)
+	return Color(0.5, 0.9, 1.0)
+
+# ----------------------------------------------------------------- screenshake
 
 func shake_screen(intensity: float = 5.0):
-	shake_intensity = max(shake_intensity, intensity)
+	shake_intensity = maxf(shake_intensity, intensity)
 
 func _process(delta):
-	if shake_intensity > 0:
-		shake_intensity = move_toward(shake_intensity, 0, shake_decay * delta * shake_intensity)
+	if shake_intensity > 0.0:
+		shake_intensity = move_toward(shake_intensity, 0.0, shake_decay * delta * maxf(shake_intensity, 1.0))
 		if shake_intensity < 0.1:
 			shake_intensity = 0.0
-			camera.position = Vector2(0, 0)
+			camera.position = Vector2.ZERO
 		else:
 			camera.position = Vector2(
 				rng.randf_range(-shake_intensity, shake_intensity),
 				rng.randf_range(-shake_intensity, shake_intensity)
 			)
-
-
-func _on_brick_damaged(brick):
-	audio_manager.play_brick_damaged()

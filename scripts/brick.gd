@@ -1,83 +1,106 @@
 extends StaticBody2D
 class_name Brick
 
-# Brick properties
+## A destructible playfield block.
+##
+## Bricks are StaticBody2D so that Ball.move_and_collide() resolves against them.
+## A CollisionShape2D does NOT render at runtime, so every brick also builds an
+## explicit ColorRect visual sized to its collision shape.
+
+# Grid cell in board_generator is 40x20; leave a 2px gutter so adjacent bricks
+# read as separate blocks rather than one solid mass.
+const BRICK_SIZE := Vector2(38, 18)
+
 var health: int = 1
-var brick_type: String = "standard"  # standard, multi_hit, explosive, invulnerable
+var brick_type: String = "standard"
 var points: int = 10
 var color: Color = Color.RED
+var max_health: int = 1
 
-# State
 var is_destroyed: bool = false
+
+var _visual: ColorRect
 
 signal destroyed(brick: Brick)
 signal damaged(brick: Brick)
 
 func _ready():
-	pass # Collision handled by ball
-	position = position  # Ensure position is set from scene
+	add_to_group("brick")
 
-	# Set up visual
-	modulate = color
-
-	# Create collision shape
-	var shape = RectangleShape2D.new()
-	shape.size = Vector2(32, 16)
-
-	var collision_shape = CollisionShape2D.new()
+	var shape := RectangleShape2D.new()
+	shape.size = BRICK_SIZE
+	var collision_shape := CollisionShape2D.new()
 	collision_shape.shape = shape
 	add_child(collision_shape)
 
+	_visual = ColorRect.new()
+	_visual.size = BRICK_SIZE
+	_visual.position = -BRICK_SIZE / 2.0
+	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_visual)
+
+	_refresh_visual()
+
 func setup(type: String, h: int = 1, p: int = 10, c: Color = Color.RED):
-	"""Configure brick properties."""
+	"""Configure brick properties. Safe to call before or after _ready()."""
 	brick_type = type
-	health = h
-	points = p
 	color = c
-	modulate = color
+	points = p
 
 	match brick_type:
 		"standard":
 			health = 1
 			points = 10
 		"multi_hit":
-			health = clamp(h, 2, 4)
+			health = clampi(h, 2, 4)
 			points = 10 * health
 		"explosive":
 			health = 1
 			points = 50
 		"invulnerable":
-			health = 999
+			health = -1  # sentinel: never destructible
 			points = 0
-			modulate = Color.GRAY
+			color = Color(0.45, 0.45, 0.5)
 
-func take_damage() -> bool:
-	"""Apply damage and return true if destroyed."""
-	if is_destroyed or brick_type == "invulnerable":
+	max_health = maxi(health, 1)
+	_refresh_visual()
+
+func is_indestructible() -> bool:
+	return brick_type == "invulnerable"
+
+func take_damage(amount: int = 1) -> bool:
+	"""Apply damage. Returns true if this call destroyed the brick.
+
+	The default argument keeps this compatible with both `take_damage()` and
+	`take_damage(1)` call sites.
+	"""
+	if is_destroyed or is_indestructible():
 		return false
 
-	health -= 1
+	health -= amount
 	damaged.emit(self)
 
 	if health <= 0:
 		destroy()
 		return true
 
-	# Update visual state for multi-hit
-	if brick_type == "multi_hit":
-		modulate = color.darkened((1.0 - float(health) / 4.0) * 0.5)
-
+	_refresh_visual()
 	return false
 
 func destroy():
-	"""Mark brick as destroyed and emit signal."""
+	"""Mark destroyed and emit exactly once."""
 	if is_destroyed:
 		return
-
 	is_destroyed = true
 	destroyed.emit(self)
 	queue_free()
 
-func _on_area_entered(_area):
-	"""Called when ball enters brick (collision handled by ball)."""
-	pass
+func _refresh_visual():
+	if _visual == null:
+		return
+	if is_indestructible():
+		_visual.color = color
+		return
+	# Darken progressively as a multi-hit brick loses health so damage is readable.
+	var wear := 1.0 - (float(health) / float(max_health))
+	_visual.color = color.darkened(wear * 0.55)

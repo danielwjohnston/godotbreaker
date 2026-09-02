@@ -1,22 +1,51 @@
-[gd_scene load_steps=5 format=3 uid="uid://d11u6s5ch2y1s3l1"]
+[gd_scene load_steps=8 format=3 uid="uid://d11u6s5ch2y1s3l1"]
 
 [ext_resource type="Script" path="res://scripts/game.gd" id="1_game"]
 [ext_resource type="Script" path="res://scripts/paddle.gd" id="2_paddle"]
 [ext_resource type="Script" path="res://scripts/ball.gd" id="3_ball"]
-[ext_resource type="Script" path="res://scripts/brick.gd" id="4_brick"]
+[ext_resource type="Script" path="res://scripts/wall.gd" id="4_wall"]
 
 [sub_resource type="RectangleShape2D" id="RectShape_paddle"]
 size = Vector2(60, 10)
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_v"]
+size = Vector2(16, 520)
+
+[sub_resource type="RectangleShape2D" id="RectShape_wall_h"]
+size = Vector2(672, 16)
 
 [node name="Game" type="Node"]
 script = ExtResource("1_game")
 
 [node name="Playfield" type="Node2D" parent="."]
 
+[node name="Walls" type="Node2D" parent="Playfield"]
+
+[node name="LeftWall" type="StaticBody2D" parent="Playfield/Walls"]
+position = Vector2(-8, 240)
+script = ExtResource("4_wall")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Walls/LeftWall"]
+shape = SubResource("RectShape_wall_v")
+
+[node name="RightWall" type="StaticBody2D" parent="Playfield/Walls"]
+position = Vector2(648, 240)
+script = ExtResource("4_wall")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Walls/RightWall"]
+shape = SubResource("RectShape_wall_v")
+
+[node name="TopWall" type="StaticBody2D" parent="Playfield/Walls"]
+position = Vector2(320, -8)
+script = ExtResource("4_wall")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Walls/TopWall"]
+shape = SubResource("RectShape_wall_h")
+
 [node name="Paddle" type="AnimatableBody2D" parent="Playfield"]
 sync_to_physics = false
 unique_name_in_owner = true
-position = Vector2(320, 470)
+position = Vector2(320, 450)
 script = ExtResource("2_paddle")
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Paddle"]
@@ -25,26 +54,8 @@ shape = SubResource("RectShape_paddle")
 [node name="Ball" type="CharacterBody2D" parent="Playfield"]
 motion_mode = 1
 unique_name_in_owner = true
-position = Vector2(320, 440)
+position = Vector2(320, 430)
 script = ExtResource("3_ball")
 
 [node name="Bricks" type="Node2D" parent="Playfield"]
 unique_name_in_owner = true
-
-[node name="UI" type="CanvasLayer" parent="."]
-
-[node name="HUD" type="Control" parent="UI"]
-layout_mode = 3
-anchors_right = 1.0
-anchors_bottom = 1.0
-
-[node name="ScoreLabel" type="Label" parent="UI/HUD"]
-offset_right = 200.0
-offset_bottom = 31.0
-text = "Score: 0"
-
-[node name="LivesLabel" type="Label" parent="UI/HUD"]
-offset_left = 540.0
-offset_right = 640.0
-offset_bottom = 31.0
-text = "Lives: 3"

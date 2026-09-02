@@ -1,73 +1,104 @@
 extends Area2D
 class_name PowerUp
 
-# Power-up types and properties
+## A falling collectible capsule.
+##
+## Two defects previously made these completely non-functional:
+##   1. no CollisionShape2D  -> an Area2D with no shape detects nothing, so the
+##      capsule could never be caught;
+##   2. no visual child      -> a CollisionShape2D does not render, so the
+##      capsule was invisible while it fell.
+## Both are fixed here. Effect DURATION is owned by PowerUpManager; this node
+## only owns the capsule's fall and capture.
+
 enum Type { EXPAND_PADDLE, SHRINK_PADDLE, SLOW_BALL, FAST_BALL, EXTRA_LIFE, MULTIBALL, REVEAL_BRICKS }
 
-var powerup_type: Type
-var duration: float = 15.0  # seconds
-var time_remaining: float = 0.0
-var is_falling: bool = false
+const CAPSULE_SIZE := Vector2(20, 10)
+const FALL_SPEED := 130.0
+const DESPAWN_Y := 500.0  # just past the 480px playfield floor
 
-signal collected(type: Type)
-signal expired
+const TYPE_COLORS := {
+	Type.EXPAND_PADDLE: Color(0.35, 0.65, 1.0),
+	Type.SHRINK_PADDLE: Color(1.0, 0.35, 0.35),
+	Type.SLOW_BALL: Color(0.4, 0.95, 0.5),
+	Type.FAST_BALL: Color(1.0, 0.62, 0.2),
+	Type.EXTRA_LIFE: Color(1.0, 0.85, 0.25),
+	Type.MULTIBALL: Color(0.4, 0.9, 0.95),
+	Type.REVEAL_BRICKS: Color(0.78, 0.45, 1.0),
+}
+
+const TYPE_GLYPHS := {
+	Type.EXPAND_PADDLE: "W",
+	Type.SHRINK_PADDLE: "N",
+	Type.SLOW_BALL: "S",
+	Type.FAST_BALL: "F",
+	Type.EXTRA_LIFE: "+",
+	Type.MULTIBALL: "M",
+	Type.REVEAL_BRICKS: "R",
+}
+
+var powerup_type: int = Type.EXPAND_PADDLE
+var is_falling: bool = true
+
+var _visual: ColorRect
+var _glyph: Label
+
+signal collected(type: int)
 
 func _ready():
+	add_to_group("powerup")
 	body_entered.connect(_on_body_entered)
-	modulate = Color.YELLOW
-	scale = Vector2(0.5, 0.5)
 
-func setup(type: Type):
-	"""Initialize power-up with type."""
+	var shape := RectangleShape2D.new()
+	shape.size = CAPSULE_SIZE
+	var collision_shape := CollisionShape2D.new()
+	collision_shape.shape = shape
+	add_child(collision_shape)
+
+	_visual = ColorRect.new()
+	_visual.size = CAPSULE_SIZE
+	_visual.position = -CAPSULE_SIZE / 2.0
+	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_visual)
+
+	_glyph = Label.new()
+	_glyph.size = CAPSULE_SIZE
+	_glyph.position = -CAPSULE_SIZE / 2.0
+	_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_glyph.add_theme_font_size_override("font_size", 9)
+	_glyph.add_theme_color_override("font_color", Color(0.05, 0.05, 0.08))
+	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_glyph)
+
+	_refresh_visual()
+
+func setup(type: int):
+	"""Initialize capsule appearance for a power-up type."""
 	powerup_type = type
-	time_remaining = duration
 	is_falling = true
+	_refresh_visual()
 
-	match type:
-		Type.EXPAND_PADDLE:
-			modulate = Color.BLUE
-			duration = 12.0
-		Type.SHRINK_PADDLE:
-			modulate = Color.RED
-			duration = 10.0
-		Type.SLOW_BALL:
-			modulate = Color.GREEN
-			duration = 8.0
-		Type.FAST_BALL:
-			modulate = Color.ORANGE
-			duration = 12.0
-		Type.EXTRA_LIFE:
-			modulate = Color.GOLD
-			duration = 0.0  # Instant
-		Type.MULTIBALL:
-			modulate = Color.CYAN
-			duration = 20.0
-		Type.REVEAL_BRICKS:
-			modulate = Color.PURPLE
-			duration = 0.0  # Instant
+func _refresh_visual():
+	if _visual:
+		_visual.color = TYPE_COLORS.get(powerup_type, Color.WHITE)
+	if _glyph:
+		_glyph.text = TYPE_GLYPHS.get(powerup_type, "?")
 
 func _physics_process(delta):
-	"""Fall and handle expiry."""
 	if not is_falling:
 		return
 
-	position.y += 150 * delta  # Fall speed
+	position.y += FALL_SPEED * delta
 
-	# Check if fallen below screen
-	if position.y > 500:
+	if position.y > DESPAWN_Y:
 		queue_free()
-		return
-
-	# Update duration
-	if duration > 0:
-		time_remaining -= delta
-		if time_remaining <= 0:
-			expired.emit()
-			queue_free()
 
 func _on_body_entered(body):
-	"""Handle collision with paddle."""
-	if body.name == "Paddle":
+	"""Captured by the paddle."""
+	if not is_falling:
+		return
+	if body.is_in_group("paddle"):
 		is_falling = false
 		collected.emit(powerup_type)
 		queue_free()
