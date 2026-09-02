@@ -1,0 +1,48 @@
+[gd_scene load_steps=5 format=3 uid="uid://d11u6s5ch2y1s3l1"]
+
+[ext_resource type="Script" path="res://scripts/game.gd"]
+[ext_resource type="Script" path="res://scripts/paddle.gd"]
+[ext_resource type="Script" path="res://scripts/ball.gd"]
+[ext_resource type="Script" path="res://scripts/brick.gd"]
+
+[sub_resource type="RectangleShape2D" id="RectShape_paddle"]
+size = Vector2(60, 10)
+
+[node name="Game" type="Node"]
+script = ExtResource("Resource_1")
+
+[node name="Playfield" type="Node2D" parent="."]
+
+[node name="Paddle" type="Area2D" parent="Playfield"]
+unique_name_in_owner = true
+position = Vector2(320, 470)
+script = ExtResource("Resource_2")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Playfield/Paddle"]
+shape = SubResource("RectShape_paddle")
+
+[node name="Ball" type="Area2D" parent="Playfield"]
+unique_name_in_owner = true
+position = Vector2(320, 440)
+script = ExtResource("Resource_3")
+
+[node name="Bricks" type="Node2D" parent="Playfield"]
+unique_name_in_owner = true
+
+[node name="UI" type="CanvasLayer" parent="."]
+
+[node name="HUD" type="Control" parent="UI"]
+layout_mode = 3
+anchors_right = 1.0
+anchors_bottom = 1.0
+
+[node name="ScoreLabel" type="Label" parent="UI/HUD"]
+offset_right = 200.0
+offset_bottom = 31.0
+text = "Score: 0"
+
+[node name="LivesLabel" type="Label" parent="UI/HUD"]
+offset_left = 540.0
+offset_right = 640.0
+offset_bottom = 31.0
+text = "Lives: 3"

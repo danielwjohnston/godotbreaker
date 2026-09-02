@@ -9,6 +9,7 @@ config_version=5
 config/name="DX-Ball Godot"
 config/version="0.1.0-dev"
 config/description="An original arcade brick-breaker inspired by DX-Ball"
+run/main_scene="res://scenes/game.tscn"
 
 [physics]
 
