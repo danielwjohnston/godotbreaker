@@ -4,6 +4,9 @@ class_name Game
 # Preload scripts
 var BrickScript = preload("res://scripts/brick.gd")
 var PowerUpScript = preload("res://scripts/powerup.gd")
+var PowerUpManagerScript = preload("res://scripts/powerup_manager.gd")
+var AudioManagerScript = preload("res://scripts/audio_manager.gd")
+var HUDScript = preload("res://scripts/hud.gd")
 
 # Game state
 var score: int = 0
@@ -29,15 +32,15 @@ signal game_over
 
 func _ready():
 	# Initialize managers
-	audio_manager = AudioManager.new()
+	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
 
-	powerup_manager = PowerUpScript.new()
+	powerup_manager = PowerUpManagerScript.new()
 	add_child(powerup_manager)
 	powerup_manager.setup(paddle, ball, self)
 
 	# Initialize HUD
-	hud = load("res://scripts/hud.gd").new()
+	hud = HUDScript.new()
 	add_child(hud)
 	hud.connect_to_game(self)
 
