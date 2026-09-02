@@ -1,0 +1,126 @@
+extends Node
+class_name PowerUpManager
+
+# Active power-up effects
+var active_effects: Dictionary = {}
+var effect_timers: Dictionary = {}
+
+# References
+var paddle
+var ball
+var game
+
+signal powerup_activated(type: int, duration: float)
+signal powerup_expired(type: int)
+
+func _ready():
+	# Will be connected by game.gd
+	pass
+
+func setup(p, b, g):
+	"""Set up references from game."""
+	paddle = p
+	ball = b
+	game = g
+
+func activate_powerup(powerup_type: int):
+	"""Activate a power-up effect."""
+	var duration = 0.0
+
+	match powerup_type:
+		PowerUp.Type.EXPAND_PADDLE:
+			_expand_paddle()
+			duration = 12.0
+		PowerUp.Type.SHRINK_PADDLE:
+			_shrink_paddle()
+			duration = 10.0
+		PowerUp.Type.SLOW_BALL:
+			_slow_ball()
+			duration = 8.0
+		PowerUp.Type.FAST_BALL:
+			_fast_ball()
+			duration = 12.0
+		PowerUp.Type.EXTRA_LIFE:
+			_extra_life()
+			return
+		PowerUp.Type.MULTIBALL:
+			_multiball()
+			duration = 20.0
+		PowerUp.Type.REVEAL_BRICKS:
+			_reveal_bricks()
+			return
+
+	# Track active effect
+	if duration > 0:
+		active_effects[powerup_type] = duration
+		effect_timers[powerup_type] = duration
+		powerup_activated.emit(powerup_type, duration)
+
+func _physics_process(delta):
+	"""Update power-up timers."""
+	var expired = []
+
+	for effect_type in effect_timers.keys():
+		effect_timers[effect_type] -= delta
+		if effect_timers[effect_type] <= 0:
+			expired.append(effect_type)
+
+	# Expire effects
+	for effect_type in expired:
+		_expire_powerup(effect_type)
+
+# Power-up implementations
+
+func _expand_paddle():
+	"""Increase paddle size."""
+	paddle.paddle_width = 100.0
+
+func _shrink_paddle():
+	"""Decrease paddle size."""
+	paddle.paddle_width = 35.0
+
+func _slow_ball():
+	"""Decrease ball speed."""
+	ball.speed = ball.speed * 0.5
+	ball.velocity = ball.velocity.normalized() * ball.speed
+
+func _fast_ball():
+	"""Increase ball speed."""
+	ball.speed = ball.speed * 1.5
+	ball.velocity = ball.velocity.normalized() * ball.speed
+
+func _extra_life():
+	"""Grant extra life."""
+	game.lives += 1
+	game.lives_changed.emit(game.lives)
+
+func _multiball():
+	"""Spawn additional balls."""
+	# For now, just notify; full implementation in Stage 4+
+	print("Multiball activated - implementation pending")
+
+func _reveal_bricks():
+	"""Reveal hidden bricks."""
+	# For now, just notify; full implementation in Stage 4+
+	print("Reveal bricks activated - implementation pending")
+
+func _expire_powerup(powerup_type: int):
+	"""Expire a power-up and restore normal state."""
+	active_effects.erase(powerup_type)
+	effect_timers.erase(powerup_type)
+
+	match powerup_type:
+		PowerUp.Type.EXPAND_PADDLE:
+			paddle.paddle_width = 60.0
+		PowerUp.Type.SHRINK_PADDLE:
+			paddle.paddle_width = 60.0
+		PowerUp.Type.SLOW_BALL:
+			ball.speed = ball.speed * 2.0
+			ball.velocity = ball.velocity.normalized() * ball.speed
+		PowerUp.Type.FAST_BALL:
+			ball.speed = ball.speed / 1.5
+			ball.velocity = ball.velocity.normalized() * ball.speed
+		PowerUp.Type.MULTIBALL:
+			pass  # Balls continue until lost
+
+	powerup_expired.emit(powerup_type)

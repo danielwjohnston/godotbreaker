@@ -3,12 +3,17 @@ class_name Game
 
 # Preload scripts
 var BrickScript = preload("res://scripts/brick.gd")
+var PowerUpScript = preload("res://scripts/powerup.gd")
 
 # Game state
 var score: int = 0
 var lives: int = 3
 var bricks_remaining: int = 0
 var is_game_over: bool = false
+
+# Managers
+var audio_manager
+var powerup_manager
 
 # References
 @onready var paddle = %Paddle
@@ -20,10 +25,22 @@ signal lives_changed(new_lives: int)
 signal game_over
 
 func _ready():
+	# Initialize managers
+	audio_manager = AudioManager.new()
+	add_child(audio_manager)
+
+	powerup_manager = PowerUpScript.new()
+	add_child(powerup_manager)
+	powerup_manager.setup(paddle, ball, self)
+
 	# Connect ball signals
 	ball.ball_lost.connect(_on_ball_lost)
 	ball.brick_hit.connect(_on_brick_hit)
 	ball.paddle_hit.connect(_on_paddle_hit)
+
+	# Connect power-up signals
+	powerup_manager.powerup_activated.connect(_on_powerup_activated)
+	powerup_manager.powerup_expired.connect(_on_powerup_expired)
 
 	# Create test board
 	_create_test_board()
@@ -96,29 +113,60 @@ func _on_brick_hit(_brick_pos: Vector2):
 	pass
 
 func _on_paddle_hit(_paddle_x: float):
-	"""Handle paddle hit (audio would play here)."""
-	pass
+	"""Handle paddle hit."""
+	audio_manager.play_paddle_hit()
 
 func _on_brick_destroyed(brick):
 	"""Handle brick destruction."""
 	score += brick.points
 	score_changed.emit(score)
 	bricks_remaining -= 1
+	audio_manager.play_brick_destroyed()
+
+	# Randomly spawn power-ups (30% chance)
+	if randf() < 0.3:
+		_spawn_powerup_at(brick.position)
 
 	if bricks_remaining <= 0:
 		_board_complete()
+
+func _spawn_powerup_at(position: Vector2):
+	"""Spawn a random power-up at given position."""
+	var powerup = PowerUpScript.new()
+	powerup.position = position
+	bricks_container.add_child(powerup)
+
+	# Random power-up type
+	var types = [0, 1, 2, 3, 4]  # Exclude MULTIBALL/REVEAL for now
+	var random_type = types[randi() % types.size()]
+	powerup.setup(random_type)
+
+	# Connect collection
+	powerup.collected.connect(func(type): powerup_manager.activate_powerup(type))
+	audio_manager.play_powerup_spawn()
 
 func _board_complete():
 	"""Handle board completion."""
 	score += 1000
 	score_changed.emit(score)
+	audio_manager.play_board_complete()
 
-	await get_tree().create_timer(1.0).timeout
+	await get_tree().create_timer(2.0).timeout
 	get_tree().reload_current_scene()
+
+func _on_powerup_activated(powerup_type: int, duration: float):
+	"""Handle power-up activation."""
+	audio_manager.play_powerup_collect()
+	print("Power-up activated: type=%d duration=%.1f" % [powerup_type, duration])
+
+func _on_powerup_expired(powerup_type: int):
+	"""Handle power-up expiration."""
+	print("Power-up expired: type=%d" % powerup_type)
 
 func _game_over():
 	"""Handle game over."""
 	is_game_over = true
 	ball.is_active = false
+	audio_manager.play_game_over()
 	game_over.emit()
 	print("GAME OVER - Final Score: ", score)
