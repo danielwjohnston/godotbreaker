@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "godot-game",
+      "runtimeExecutable": "godot",
+      "runtimeArgs": ["--path", "/Users/dwjohnston/Projects/dx-ball-godot"],
+      "port": 6006
+    }
+  ]
+}

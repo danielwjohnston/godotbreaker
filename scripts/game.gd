@@ -7,6 +7,8 @@ var PowerUpScript = preload("res://scripts/powerup.gd")
 var PowerUpManagerScript = preload("res://scripts/powerup_manager.gd")
 var AudioManagerScript = preload("res://scripts/audio_manager.gd")
 var HUDScript = preload("res://scripts/hud.gd")
+var GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
+var BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
 
 # Game state
 var score: int = 0
@@ -25,6 +27,7 @@ var powerup_manager
 
 # HUD
 var hud: CanvasLayer
+var game_over_screen: CanvasLayer
 
 signal score_changed(new_score: int)
 signal lives_changed(new_lives: int)
@@ -43,6 +46,11 @@ func _ready():
 	hud = HUDScript.new()
 	add_child(hud)
 	hud.connect_to_game(self)
+
+	# Initialize Game Over Screen
+	game_over_screen = GameOverScreenScript.new()
+	add_child(game_over_screen)
+	game_over_screen.visible = false
 
 	# Connect ball signals
 	ball.ball_lost.connect(_on_ball_lost)
@@ -72,7 +80,19 @@ func _input(event: InputEvent):
 				get_tree().quit()
 
 func _create_test_board():
-	"""Create test board with varying difficulty."""
+	"""Create board based on board progression."""
+	var board_num = int(score / 1000) % 3  # Cycle through 3 boards
+
+	match board_num:
+		0:
+			_create_board_basic()
+		1:
+			_create_board_multi_hit()
+		2:
+			_create_board_explosive()
+
+func _create_board_basic():
+	"""Basic board: simple progression."""
 	bricks_remaining = 0
 	var start_x = 40.0
 	var start_y = 40.0
@@ -104,6 +124,36 @@ func _create_test_board():
 	bricks_remaining += 1
 	_create_brick(start_x + 3 * spacing_x, start_y + 3 * spacing_y, "standard")
 	bricks_remaining += 1
+
+func _create_board_multi_hit():
+	"""Multi-hit challenge: harder durability."""
+	bricks_remaining = 0
+	var start_x = 40.0
+	var start_y = 40.0
+	var spacing_x = 48.0
+	var spacing_y = 24.0
+
+	# Rows of multi-hit bricks
+	for row in range(4):
+		for col in range(4):
+			var type = "multi_hit"
+			_create_brick(start_x + col * spacing_x, start_y + row * spacing_y, type)
+			bricks_remaining += 1
+
+func _create_board_explosive():
+	"""Explosive challenge: chain reactions."""
+	bricks_remaining = 0
+	var start_x = 40.0
+	var start_y = 40.0
+	var spacing_x = 48.0
+	var spacing_y = 24.0
+
+	# Pattern with explosive bricks
+	for row in range(4):
+		for col in range(4):
+			var type = "explosive" if (row + col) % 2 == 0 else "standard"
+			_create_brick(start_x + col * spacing_x, start_y + row * spacing_y, type)
+			bricks_remaining += 1
 
 func _create_brick(x: float, y: float, type: String):
 	"""Create a single brick."""
@@ -148,12 +198,21 @@ func _on_brick_destroyed(brick):
 	bricks_remaining -= 1
 	audio_manager.play_brick_destroyed()
 
+	# Spawn explosion effect
+	_spawn_explosion_at(brick.position)
+
 	# Randomly spawn power-ups (30% chance)
 	if randf() < 0.3:
 		_spawn_powerup_at(brick.position)
 
 	if bricks_remaining <= 0:
 		_board_complete()
+
+func _spawn_explosion_at(position: Vector2):
+	"""Spawn brick destruction explosion effect."""
+	var explosion = BrickExplosionScript.new()
+	explosion.position = position
+	bricks_container.add_child(explosion)
 
 func _spawn_powerup_at(position: Vector2):
 	"""Spawn a random power-up at given position."""
@@ -177,7 +236,14 @@ func _board_complete():
 	audio_manager.play_board_complete()
 
 	await get_tree().create_timer(2.0).timeout
-	get_tree().reload_current_scene()
+
+	# Clear existing bricks
+	for child in bricks_container.get_children():
+		child.queue_free()
+
+	# Create next board
+	_create_test_board()
+	_reset_ball()
 
 func _on_powerup_activated(powerup_type: int, duration: float):
 	"""Handle power-up activation."""
@@ -194,4 +260,5 @@ func _game_over():
 	ball.is_active = false
 	audio_manager.play_game_over()
 	game_over.emit()
+	game_over_screen.show_game_over(score)
 	print("GAME OVER - Final Score: ", score)
