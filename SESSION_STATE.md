@@ -2,18 +2,18 @@
 
 ## Current Objective
 
-**Stage 4 (Vertical Slice) PHASE 2 COMPLETE**
+**Stage 4 (Vertical Slice) PHASE 3 COMPLETE**
 
-Prototype Zero complete. Core vertical slice systems implemented: power-ups, audio stubs, HUD, improved board design.
-Game is now playable end-to-end. Remaining: polish, additional boards, final refinements.
+Full-featured arcade game with all systems implemented: physics, power-ups, board progression, visual effects, game over screen.
+All power-ups (7/7) now functional. Ready for extended gameplay testing and Stage 5 (Campaign).
 
 ## Current Stage
 
-**Stage 4 — Core Vertical Slice** (PHASE 2 COMPLETE - Phase 3 ready)
+**Stage 4 — Core Vertical Slice** (COMPLETE) → **Stage 5 — Campaign** (READY TO START)
 
 ## Last Known Good Commit
 
-`f52eb38` — doc(stage4): document phase 2 completion (vertical slice ready)
+`b7734f3` — feat(powerups): implement reveal_bricks power-up (Stage 4 Phase 3 complete)
 
 ## Branch
 
