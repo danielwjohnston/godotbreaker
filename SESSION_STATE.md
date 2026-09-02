@@ -70,8 +70,8 @@ Controls: mouse = paddle · SPACE = launch · ESC = pause · R = restart · Q = 
 ## Next Actions
 
 1. D-019/D-020 — frame-rate independence and input-latency measurement.
-4. D-021 — repair or remove `campaign_stats_screen.gd`'s dead call.
-5. Re-run the 8-dimension adversarial audit against settled code (the earlier
+2. D-021 — repair or remove `campaign_stats_screen.gd`'s dead call.
+3. Re-run the 8-dimension adversarial audit against settled code (the earlier
    run is void — 33/37 agents died on a usage limit).
 
 ## Do Not Forget
