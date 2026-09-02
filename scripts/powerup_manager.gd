@@ -3,10 +3,12 @@ class_name PowerUpManager
 
 # Preload scripts
 var PowerUpScript = preload("res://scripts/powerup.gd")
+var ExtraBallScript = preload("res://scripts/extra_ball.gd")
 
 # Active power-up effects
 var active_effects: Dictionary = {}
 var effect_timers: Dictionary = {}
+var extra_balls: Array = []
 
 # References
 var paddle
@@ -99,13 +101,31 @@ func _extra_life():
 
 func _multiball():
 	"""Spawn additional balls."""
-	# For now, just notify; full implementation in Stage 4+
-	print("Multiball activated - implementation pending")
+	# Spawn 2 extra balls at angles
+	var angles = [30.0, -30.0]  # degrees
+	for angle_deg in angles:
+		var angle_rad = deg_to_rad(angle_deg)
+		var direction = Vector2(cos(angle_rad), sin(angle_rad))
+		_spawn_extra_ball(direction)
 
 func _reveal_bricks():
 	"""Reveal hidden bricks."""
 	# For now, just notify; full implementation in Stage 4+
 	print("Reveal bricks activated - implementation pending")
+
+func _spawn_extra_ball(direction: Vector2):
+	"""Spawn a new ball at paddle position."""
+	var extra_ball = ExtraBallScript.new()
+	extra_ball.position = paddle.position + Vector2(0, -30)
+	extra_ball.setup(direction, game)
+	game.bricks_container.add_child(extra_ball)
+
+	# Connect signals
+	extra_ball.brick_hit.connect(func(_pos): game._on_brick_hit(_pos))
+	extra_ball.paddle_hit.connect(func(px): game._on_paddle_hit(px))
+	extra_ball.ball_lost.connect(func(): extra_balls.erase(extra_ball))
+
+	extra_balls.append(extra_ball)
 
 func _expire_powerup(powerup_type: int):
 	"""Expire a power-up and restore normal state."""
@@ -124,6 +144,7 @@ func _expire_powerup(powerup_type: int):
 			ball.speed = ball.speed / 1.5
 			ball.velocity = ball.velocity.normalized() * ball.speed
 		PowerUpScript.Type.MULTIBALL:
-			pass  # Balls continue until lost
+			# Extra balls continue to live until lost
+			pass
 
 	powerup_expired.emit(powerup_type)
