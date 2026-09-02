@@ -16,13 +16,20 @@ func _ready():
 	position = Vector2(320, 470)
 	modulate = Color.WHITE
 
-	# Create visual representation
+	# Create collision shape
 	var shape = RectangleShape2D.new()
 	shape.size = Vector2(paddle_width, paddle_height)
 
 	var collision_shape = CollisionShape2D.new()
 	collision_shape.shape = shape
 	add_child(collision_shape)
+
+	# Create visual rectangle
+	var rect = ColorRect.new()
+	rect.color = Color.WHITE
+	rect.size = Vector2(paddle_width, paddle_height)
+	rect.position = Vector2(-paddle_width / 2, -paddle_height / 2)
+	add_child(rect)
 
 func _input(event: InputEvent):
 	"""Handle mouse input for paddle control (CRITICAL: immediate response)."""

@@ -3,7 +3,7 @@ class_name CampaignPersistence
 
 const SAVE_PATH = "user://dx_ball_campaign.save"
 
-func save_campaign(campaign_manager: CampaignManager) -> bool:
+func save_campaign(campaign_manager) -> bool:
 	"""Save campaign progress to file."""
 	var data = {
 		"version": 1,
@@ -25,7 +25,7 @@ func save_campaign(campaign_manager: CampaignManager) -> bool:
 	print("Campaign saved: %d levels unlocked, high score: %d" % [data["unlocked_levels"], data["campaign_high_score"]])
 	return true
 
-func load_campaign(campaign_manager: CampaignManager) -> bool:
+func load_campaign(campaign_manager) -> bool:
 	"""Load campaign progress from file."""
 	if not FileAccess.file_exists(SAVE_PATH):
 		print("No save file found: %s" % SAVE_PATH)

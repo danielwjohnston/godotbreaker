@@ -26,6 +26,20 @@ func _ready():
 	modulate = Color.WHITE
 	scale = Vector2(1, 1)
 
+	# Create collision shape (circle)
+	var shape = CircleShape2D.new()
+	shape.radius = 4.0
+	var collision_shape = CollisionShape2D.new()
+	collision_shape.shape = shape
+	add_child(collision_shape)
+
+	# Create visual circle
+	var circle = ColorRect.new()
+	circle.color = Color.YELLOW
+	circle.size = Vector2(8, 8)
+	circle.position = Vector2(-4, -4)
+	add_child(circle)
+
 func _physics_process(delta):
 	if not is_active:
 		return

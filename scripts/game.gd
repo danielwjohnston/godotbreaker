@@ -18,8 +18,8 @@ var lives: int = 3
 var bricks_remaining: int = 0
 var is_game_over: bool = false
 var current_level: int = 1
-var board_generator: BoardGenerator
-var campaign_manager: CampaignManager
+var board_generator
+var campaign_manager
 var use_campaign_mode: bool = false
 
 # Managers

@@ -1,21 +1,24 @@
 extends Node
 class_name CampaignManager
 
+var BoardGeneratorScript = preload("res://scripts/board_generator.gd")
+var CampaignPersistenceScript = preload("res://scripts/campaign_persistence.gd")
+
 var current_level: int = 1
 var unlocked_levels: int = 1
 var level_stats: Dictionary = {}
 var campaign_high_score: int = 0
-var board_generator: BoardGenerator
-var persistence: CampaignPersistence
+var board_generator
+var persistence
 
 signal level_changed(level: int)
 signal level_complete(level: int)
 
 func _ready():
-	board_generator = BoardGenerator.new()
+	board_generator = BoardGeneratorScript.new()
 	add_child(board_generator)
 
-	persistence = CampaignPersistence.new()
+	persistence = CampaignPersistenceScript.new()
 	add_child(persistence)
 
 	_load_campaign_state()
