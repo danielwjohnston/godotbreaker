@@ -1,30 +1,58 @@
 extends Node
 class_name AudioManager
 
-# Audio playback stubs (actual audio files to be added in polish phase)
+var paddle_hit_player: AudioStreamPlayer
+var wall_hit_player: AudioStreamPlayer
+var brick_hit_player: AudioStreamPlayer
+var brick_destroy_player: AudioStreamPlayer
+var powerup_spawn_player: AudioStreamPlayer
+var powerup_collect_player: AudioStreamPlayer
+var life_lost_player: AudioStreamPlayer
+var explosion_player: AudioStreamPlayer
+
+func _ready():
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	
+	paddle_hit_player = _create_player("res://audio/paddle_hit.wav")
+	wall_hit_player = _create_player("res://audio/wall_hit.wav")
+	brick_hit_player = _create_player("res://audio/brick_hit.wav")
+	brick_destroy_player = _create_player("res://audio/brick_destroy.wav")
+	powerup_spawn_player = _create_player("res://audio/powerup_spawn.wav")
+	powerup_collect_player = _create_player("res://audio/powerup_collect.wav")
+	life_lost_player = _create_player("res://audio/life_lost.wav")
+	explosion_player = _create_player("res://audio/explosion.wav")
+
+func _create_player(path: String) -> AudioStreamPlayer:
+	var player = AudioStreamPlayer.new()
+	var stream = load(path)
+	if stream:
+		player.stream = stream
+	add_child(player)
+	return player
+
 func play_paddle_hit():
-	print("[AUDIO] Paddle hit sound")
+	if paddle_hit_player: paddle_hit_player.play()
 
 func play_wall_hit():
-	print("[AUDIO] Wall hit sound")
+	if wall_hit_player: wall_hit_player.play()
 
 func play_brick_destroyed():
-	print("[AUDIO] Brick destroyed sound")
+	if brick_destroy_player: brick_destroy_player.play()
 
 func play_brick_damaged():
-	print("[AUDIO] Brick damaged sound")
+	if brick_hit_player: brick_hit_player.play()
 
 func play_powerup_spawn():
-	print("[AUDIO] Power-up spawn sound")
+	if powerup_spawn_player: powerup_spawn_player.play()
 
 func play_powerup_collect():
-	print("[AUDIO] Power-up collect sound")
+	if powerup_collect_player: powerup_collect_player.play()
 
 func play_life_lost():
-	print("[AUDIO] Life lost sound")
+	if life_lost_player: life_lost_player.play()
 
 func play_board_complete():
-	print("[AUDIO] Board complete sound")
+	pass
 
 func play_game_over():
-	print("[AUDIO] Game over sound")
+	pass
