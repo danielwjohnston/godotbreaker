@@ -9,12 +9,18 @@ var AudioManagerScript = preload("res://scripts/audio_manager.gd")
 var HUDScript = preload("res://scripts/hud.gd")
 var GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
 var BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
+var BoardGeneratorScript = preload("res://scripts/board_generator.gd")
+var CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
 
 # Game state
 var score: int = 0
 var lives: int = 3
 var bricks_remaining: int = 0
 var is_game_over: bool = false
+var current_level: int = 1
+var board_generator: BoardGenerator
+var campaign_manager: CampaignManager
+var use_campaign_mode: bool = false
 
 # Managers
 var audio_manager
@@ -52,6 +58,16 @@ func _ready():
 	add_child(game_over_screen)
 	game_over_screen.visible = false
 
+	# Initialize Campaign Mode (optional)
+	if use_campaign_mode:
+		campaign_manager = CampaignManagerScript.new()
+		add_child(campaign_manager)
+		campaign_manager.start_level(current_level)
+		board_generator = campaign_manager.board_generator
+	else:
+		board_generator = BoardGeneratorScript.new()
+		add_child(board_generator)
+
 	# Connect ball signals
 	ball.ball_lost.connect(_on_ball_lost)
 	ball.brick_hit.connect(_on_brick_hit)
@@ -80,16 +96,21 @@ func _input(event: InputEvent):
 				get_tree().quit()
 
 func _create_test_board():
-	"""Create board based on board progression."""
-	var board_num = int(score / 1000) % 3  # Cycle through 3 boards
+	"""Create board - use campaign or progression."""
+	bricks_remaining = 0
 
-	match board_num:
-		0:
-			_create_board_basic()
-		1:
-			_create_board_multi_hit()
-		2:
-			_create_board_explosive()
+	if use_campaign_mode:
+		bricks_remaining = board_generator.create_board(current_level, bricks_container, self)
+	else:
+		# Progression mode: cycle through boards
+		var board_num = int(score / 1000) % 3
+		match board_num:
+			0:
+				_create_board_basic()
+			1:
+				_create_board_multi_hit()
+			2:
+				_create_board_explosive()
 
 func _create_board_basic():
 	"""Basic board: simple progression."""
@@ -237,12 +258,21 @@ func _board_complete():
 
 	await get_tree().create_timer(2.0).timeout
 
+	if use_campaign_mode and campaign_manager:
+		campaign_manager.complete_level(score)
+
 	# Clear existing bricks
 	for child in bricks_container.get_children():
 		child.queue_free()
 
-	# Create next board
-	_create_test_board()
+	if use_campaign_mode:
+		# Load next campaign level
+		campaign_manager.next_level()
+		_create_test_board()
+	else:
+		# Progression mode: cycle boards
+		_create_test_board()
+
 	_reset_ball()
 
 func _on_powerup_activated(powerup_type: int, duration: float):
