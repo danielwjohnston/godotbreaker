@@ -4,6 +4,7 @@ class_name HUD
 var score_label: Label
 var lives_label: Label
 var board_label: Label
+var level_label: Label
 var game_ref
 
 func _ready():
@@ -31,6 +32,13 @@ func _ready():
 	board_label.text = "Board 1"
 	container.add_child(board_label)
 
+	# Level label (bottom center) - for campaign mode
+	level_label = Label.new()
+	level_label.position = Vector2(300, 680)
+	level_label.text = ""
+	level_label.add_theme_font_size_override("font_size", 20)
+	container.add_child(level_label)
+
 func connect_to_game(game):
 	"""Connect HUD to game signals."""
 	game_ref = game
@@ -46,3 +54,8 @@ func _on_lives_changed(new_lives: int):
 	"""Update lives display."""
 	if lives_label:
 		lives_label.text = "Lives: %d" % new_lives
+
+func set_level_display(level_text: String):
+	"""Set level display for campaign mode."""
+	if level_label:
+		level_label.text = level_text

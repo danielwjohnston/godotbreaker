@@ -64,6 +64,9 @@ func _ready():
 		add_child(campaign_manager)
 		campaign_manager.start_level(current_level)
 		board_generator = campaign_manager.board_generator
+		# Display level info on HUD
+		var level_name = campaign_manager.get_level_name(current_level)
+		hud.set_level_display(level_name)
 	else:
 		board_generator = BoardGeneratorScript.new()
 		add_child(board_generator)
