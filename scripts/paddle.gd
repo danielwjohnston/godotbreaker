@@ -63,9 +63,11 @@ func max_x() -> float:
 
 func _input(event: InputEvent):
 	if event is InputEventMouseMotion:
-		# event.position is already in viewport coordinates under
-		# canvas_items stretch, so no manual rescaling is required.
-		target_x = event.position.x
+		# Do NOT use event.position: under canvas_items stretch it is in window
+		# space, so on a 1280x960 window over a 640x480 viewport it arrives at
+		# 2x and the paddle pins to the right edge. get_global_mouse_position()
+		# is already through the canvas transform and is correct at any scale.
+		target_x = get_global_mouse_position().x
 
 func _physics_process(_delta):
 	position.x = clampf(target_x, min_x(), max_x())

@@ -16,6 +16,10 @@ window/size/viewport_width=640
 window/size/viewport_height=480
 window/size/window_width_override=1280
 window/size/window_height_override=960
+; 3 = centre on the screen holding the mouse. Without an explicit policy Godot
+; restores a remembered position, which on a multi-monitor setup can put the
+; window under another app or offscreen.
+window/size/initial_position_type=3
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
 

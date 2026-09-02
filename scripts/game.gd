@@ -124,6 +124,18 @@ func _connect_primary_ball(b):
 		b.wall_hit.connect(_on_wall_hit)
 
 func _input(event: InputEvent):
+	# Left click launches, same as SPACE. Mouse already drives the paddle, so
+	# requiring a reach to the keyboard to start each ball broke the flow.
+	if event is InputEventMouseButton and event.pressed \
+			and event.button_index == MOUSE_BUTTON_LEFT:
+		if get_tree().paused:
+			return
+		if is_game_over:
+			get_tree().reload_current_scene()
+		elif ball.is_parked:
+			launch_ball()
+		return
+
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_ESCAPE:
@@ -143,7 +155,7 @@ func _input(event: InputEvent):
 					return
 				if is_game_over:
 					get_tree().reload_current_scene()
-				elif not ball.is_active:
+				elif ball.is_parked:
 					launch_ball()
 				return
 
@@ -170,6 +182,17 @@ func launch_ball():
 
 func reset_ball():
 	ball.reset_position(paddle.position.x)
+	ball.rest_on_paddle(paddle)
+
+func _physics_process(_delta):
+	# While parked, the ball rides the paddle so it always launches from wherever
+	# the player has positioned it.
+	if is_game_over or is_board_complete_flag:
+		return
+	# Gate on is_parked, not `not is_active`: during the post-death pause the
+	# ball is inactive but must NOT snap to the paddle yet.
+	if is_instance_valid(ball) and ball.is_parked:
+		ball.rest_on_paddle(paddle)
 
 func grant_extra_life():
 	lives += 1

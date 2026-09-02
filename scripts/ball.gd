@@ -13,7 +13,11 @@ class_name Ball
 
 const PLAYFIELD := Rect2(0, 0, 640, 480)
 const RADIUS := 5.0
-const BALL_COLOR := Color(1.0, 0.93, 0.35)
+## Two-tone checkered ball, after the classic arcade look. Drawn from generated
+## geometry -- no reference artwork is copied.
+const BALL_LIGHT := Color(0.96, 0.96, 0.94)
+const BALL_DARK := Color(0.86, 0.16, 0.16)
+const BALL_SEGMENTS := 24
 const MAX_SUBSTEPS := 4
 const PADDLE_MAX_ANGLE_DEG := 60.0
 const MIN_HORIZONTAL_BIAS := 0.12
@@ -39,6 +43,10 @@ func effective_speed() -> float:
 	return speed * speed_multiplier
 
 var is_active: bool = false
+## True only between reset_position() and launch(): the ball is sitting on the
+## paddle waiting to be served. Distinct from `not is_active`, which is also
+## true during the post-death pause before the next ball is served.
+var is_parked: bool = false
 var is_primary: bool = true
 var collision_count: int = 0
 
@@ -59,24 +67,69 @@ func _ready():
 	collision_shape.shape = shape
 	add_child(collision_shape)
 
-	var visual := ColorRect.new()
-	visual.color = BALL_COLOR
-	visual.size = Vector2(RADIUS * 2.0, RADIUS * 2.0)
-	visual.position = Vector2(-RADIUS, -RADIUS)
-	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(visual)
+	_build_checkered_disc()
+
+static func _circle_points(radius: float, segments: int) -> PackedVector2Array:
+	var pts := PackedVector2Array()
+	for i in range(segments):
+		var a := TAU * float(i) / float(segments)
+		pts.append(Vector2(cos(a), sin(a)) * radius)
+	return pts
+
+func _build_checkered_disc() -> void:
+	"""Round, two-tone ball.
+
+	A ColorRect draws a SQUARE -- the collider is a circle, so the visual must be
+	one too. The base is a Polygon2D disc (also what the render test asserts);
+	alternating quadrant wedges give the checker pattern, and the whole thing
+	spins so the pattern reads as rotation while the ball travels.
+	"""
+	var spinner := Node2D.new()
+	spinner.name = "Spinner"
+	add_child(spinner)
+
+	var disc := Polygon2D.new()
+	disc.color = BALL_LIGHT
+	disc.polygon = _circle_points(RADIUS, BALL_SEGMENTS)
+	spinner.add_child(disc)
+
+	# Two opposing quadrants in the dark tone.
+	for quadrant in [0, 2]:
+		var wedge := Polygon2D.new()
+		wedge.color = BALL_DARK
+		var pts := PackedVector2Array()
+		pts.append(Vector2.ZERO)
+		var steps := 6
+		for i in range(steps + 1):
+			var a := (TAU / 4.0) * (float(quadrant) + float(i) / float(steps))
+			pts.append(Vector2(cos(a), sin(a)) * RADIUS)
+		wedge.polygon = pts
+		spinner.add_child(wedge)
 
 func reset_position(paddle_x: float):
-	"""Park the ball on the paddle, inactive, awaiting launch."""
+	"""Park the ball, inactive, awaiting launch."""
 	is_active = false
+	is_parked = true
 	velocity = Vector2.ZERO
 	speed = min_speed
 	collision_count = 0
 	position = Vector2(paddle_x, PLAYFIELD.size.y - 42.0)
 
+func rest_on_paddle(paddle) -> void:
+	"""Sit the ball on the paddle's surface and ride it until launch.
+
+	Called every physics frame while inactive so the ball tracks the paddle;
+	previously it was parked once at reset, so moving the paddle before
+	launching left the ball stranded where it spawned.
+	"""
+	var half_w: float = paddle.paddle_width / 2.0
+	position.x = clampf(paddle.position.x, half_w, PLAYFIELD.size.x - half_w)
+	position.y = paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - RADIUS - 1.0
+
 func launch(paddle_x: float):
 	"""Initial launch from rest. Angle follows where the ball sits on the paddle."""
 	is_active = true
+	is_parked = false
 	collision_count = 0
 	speed = min_speed
 	velocity = _direction_from_paddle(paddle_x, Paddle.DEFAULT_WIDTH) * effective_speed()
@@ -143,8 +196,14 @@ func _physics_process(delta: float):
 
 	_enforce_bounds()
 
+	var spinner := get_node_or_null("Spinner")
+	if spinner:
+		# Roll direction follows horizontal travel, like a real ball would.
+		spinner.rotation += velocity.x * delta * 0.02
+
 	if position.y > loss_threshold:
 		is_active = false
+		is_parked = false
 		ball_lost.emit(self)
 
 func _bounce(normal: Vector2):

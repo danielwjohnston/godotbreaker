@@ -38,6 +38,7 @@ func _ready():
 	_test_scene_structure()
 	_test_visuals_render()
 	_test_board_populated()
+	await _test_serve_from_paddle()
 	await _test_rally_destroys_bricks()
 	_test_continuous_invariants()
 	await _test_life_loss_is_single()
@@ -82,14 +83,26 @@ func _test_scene_structure():
 		"found %d CanvasLayers; expected exactly HUD + GameOverScreen" % stray_hud)
 
 func _has_drawable_child(n: Node) -> bool:
+	# Recursive: a drawable nested under a wrapper node still renders, so a
+	# direct-children-only check produced a false failure when the ball's disc
+	# was moved under a spin pivot.
 	for c in n.get_children():
 		if c is ColorRect or c is Sprite2D or c is Polygon2D or c is Label:
+			return true
+		if _has_drawable_child(c):
 			return true
 	return false
 
 func _test_visuals_render():
 	print("[visuals]  (a CollisionShape2D does not render; every entity needs a drawable)")
 	_check("ball has a drawable", _has_drawable_child(game.ball))
+	var ball_disc: Polygon2D = null
+	for c in game.ball.find_children("*", "Polygon2D", true, false):
+		if ball_disc == null or c.polygon.size() > ball_disc.polygon.size():
+			ball_disc = c
+	_check("ball renders as a disc, not a square",
+		ball_disc != null and ball_disc.polygon.size() >= 12,
+		"%d polygon points" % (ball_disc.polygon.size() if ball_disc else 0))
 	_check("paddle has a drawable", _has_drawable_child(game.paddle))
 
 	var bricks := _live_bricks()
@@ -120,6 +133,66 @@ func _test_board_populated():
 		if b.position.x < 0 or b.position.x > 640 or b.position.y < 0 or b.position.y > 480:
 			in_bounds = false
 	_check("all bricks inside the 640x480 playfield", in_bounds)
+
+# ---------------------------------------------------------------------- serve
+
+func _click_left(at_x: float):
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = true
+	click.position = Vector2(at_x, 400.0)
+	Input.parse_input_event(click)
+
+func _test_serve_from_paddle():
+	print("[serve]")
+	game.reset_ball()
+	await get_tree().physics_frame
+	_check("ball starts parked", game.ball.is_parked)
+
+	# A parked ball must ride the paddle, so it always serves from wherever the
+	# player has positioned it.
+	game.paddle.target_x = 180.0
+	await _run_frames(5)
+	_check("parked ball tracks the paddle",
+		absf(game.ball.position.x - game.paddle.position.x) < 2.0,
+		"ball.x=%.1f paddle.x=%.1f" % [game.ball.position.x, game.paddle.position.x])
+	_check("parked ball sits on the paddle surface",
+		game.ball.position.y < game.paddle.position.y \
+			and absf(game.ball.position.y - game.paddle.position.y) < 20.0,
+		"ball.y=%.1f paddle.y=%.1f" % [game.ball.position.y, game.paddle.position.y])
+
+	# An intentional click launches, exactly like SPACE.
+	_click_left(game.paddle.position.x)
+	await _run_frames(3)
+	_check("left click launches the ball",
+		game.ball.is_active and not game.ball.is_parked,
+		"is_active=%s is_parked=%s" % [game.ball.is_active, game.ball.is_parked])
+
+	# NOTE ON COVERAGE: the OS mouse -> viewport mapping is NOT asserted here.
+	# Synthesised events do not move a real cursor, so get_global_mouse_position()
+	# reads (0,0) headlessly and any assertion would measure the harness. That
+	# mapping is verified live in the windowed build: an on-screen readout showed
+	# mouse=528 / paddle=529 at 1280x960 over a 640x480 viewport.
+	game.paddle.target_x = 420.0
+	for i in range(4):
+		await get_tree().physics_frame
+	_check("target_x drives the paddle",
+		absf(game.paddle.position.x - 420.0) < 2.0,
+		"paddle.x=%.1f expected 420" % game.paddle.position.x)
+
+	game.paddle.target_x = 9999.0
+	for i in range(3):
+		await get_tree().physics_frame
+	_check("paddle clamps to the right edge",
+		absf(game.paddle.position.x - game.paddle.max_x()) < 0.5,
+		"paddle.x=%.1f max_x=%.1f" % [game.paddle.position.x, game.paddle.max_x()])
+
+	game.paddle.target_x = -9999.0
+	for i in range(3):
+		await get_tree().physics_frame
+	_check("paddle clamps to the left edge",
+		absf(game.paddle.position.x - game.paddle.min_x()) < 0.5,
+		"paddle.x=%.1f min_x=%.1f" % [game.paddle.position.x, game.paddle.min_x()])
 
 # ----------------------------------------------------------------- live rally
 
