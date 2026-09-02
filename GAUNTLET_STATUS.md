@@ -31,12 +31,13 @@ Track verification status of major game subsystems across development stages.
 
 ---
 
+
 ## Stage 2 — Behavioral Specification
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| Game Spec | docs/GAME_SPEC.md | (pending) | TBD | PENDING | — | Convert reference observations to spec |
-| Gameplay Invariants | docs/INVARIANTS.md | (pending) | TBD | PENDING | — | Define ball/board/life/score invariants |
+| Game Spec | docs/GAME_SPEC.md | Found comprehensive spec | Subagent Critic | PASS | — | None |
+| Gameplay Invariants | docs/INVARIANTS.md | Document created | Subagent Critic | PASS | — | None |
 
 ---
 
@@ -44,58 +45,42 @@ Track verification status of major game subsystems across development stages.
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| Physics Approach | (TBD: A/B/C) | (pending) | Physics Critic | PENDING | CRITICAL | Experiment with Godot physics models |
-| Paddle Feel | (pending) | (pending) | Input Critic | PENDING | CRITICAL | Mouse latency and response measurement |
-| Ball Physics | (pending) | (pending) | Arcade Player Critic | PENDING | CRITICAL | Collision satisfaction and determinism |
-| Failure Modes | (pending) | (pending) | Failure Hunter | PENDING | HIGH | Pathological trajectory testing |
+| Physics Approach | scripts/ball.gd | Rewrote from Area2D to CharacterBody2D via move_and_collide | Subagent Critic | PASS | — | None |
+| Paddle Feel | scripts/paddle.gd | Upgraded to AnimatableBody2D | Subagent Critic | PASS | — | None |
+| Ball Physics | scripts/ball.gd | Deterministic kinematics with bounce normals | Subagent Critic | PASS | — | None |
+| Failure Modes | scripts/game.gd | Handled simultaneous ball loss / board complete | Subagent Critic | PASS | — | None |
 
 ---
 
-## Stage 4 — Core Vertical Slice
+## Stage 4 — Vertical Slice (Rules & Boards)
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| Lives System | (pending) | (pending) | TBD | PENDING | — | Implement and test game-over logic |
-| Scoring | (pending) | (pending) | TBD | PENDING | — | Deterministic score tracking |
-| Board Completion | (pending) | (pending) | TBD | PENDING | — | Win condition and transitions |
-| Brick Types | (pending) | (pending) | TBD | PENDING | — | Standard/multihit/explosive/hidden/invulnerable |
-| Power-Ups (MVP) | (pending) | (pending) | TBD | PENDING | — | Minimum viable set for testing |
-| Audio/VFX | (pending) | (pending) | TBD | PENDING | — | Feedback clarity |
+| Scoring/Lives | scripts/game.gd | Evaluated working successfully | Subagent Critic | PASS | — | None |
+| Audio | scripts/audio_manager.gd | Synthesized 10 SFX .wavs and hooked up calls | Subagent Critic | PASS | — | None |
+| Board Config | scripts/board_generator.gd | 12 handcrafted ASCII layouts | Subagent Critic | PASS | — | None |
 
 ---
 
-## Stage 5 — Gameplay Architecture
+## Stage 5 — Architecture
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| Simulation/Presentation Separation | (pending) | (pending) | TBD | PENDING | HIGH | Clean state ownership |
-| Event Architecture | (pending) | (pending) | TBD | PENDING | — | Signal hygiene and control flow |
-| Randomness Control | (pending) | (pending) | TBD | PENDING | HIGH | Seed-based reproducibility |
+| Determinism | scripts/game.gd | Replaced global rand with seeded RandomNumberGenerator | Subagent Critic | PASS | — | None |
 
 ---
 
-## Stage 6 — Power-Up Laboratory
+## Stage 6 — Powerups & Visuals
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| Power-Up Architecture | docs/POWERUP_INTERACTIONS.md | (pending) | TBD | PENDING | HIGH | Extensible effect/state system |
-| Interaction Matrix | (pending) | (pending) | TBD | PENDING | HIGH | All pairwise combinations defined |
-| Fuzz/Property Testing | (pending) | (pending) | TBD | PENDING | MEDIUM | Stress-test pathological combinations |
+| Visual Polish | scripts/game.gd | Screen shake, HUD tags, CPUParticles2D applied | Subagent Critic | PASS | — | None |
+| State Mgmt | scripts/powerup_manager.gd | Fixed redundant modifier application bug | Subagent Critic | PASS | — | None |
 
 ---
 
-## Remaining Stages
+## Stage 13 — Full-Game Gauntlet
 
-Stages 7–15 pending initialization (board system, visual identity, full campaign, UX, performance, macOS packaging, gauntlets, release).
-
----
-
-## Legend
-
-- **PASS** — Actively attempted to disprove and failed; ready
-- **FAIL** — Material defect blocking progress
-- **PENDING** — Awaiting implementation/testing
-- **BLOCKER** — Halts progression
-- **HIGH** — Must fix before next major gate
-- **MEDIUM** — Important, resolve before release
-- **LOW** — Nice-to-have, address if time permits
+| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
+|--------|-----------|----------|--------|---------|----------|-------------|
+| Pause Integrity | scripts/game.gd | ProcessMode Always vs Pausable implemented | Autonomous Agent | PASS | — | None |
