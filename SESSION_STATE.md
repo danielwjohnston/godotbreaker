@@ -2,9 +2,9 @@
 
 ## Current Objective
 
-**Stage 6 (Polish & Persistence) PHASE 4: CONTENT EXPANSION**
+**Stage 6 (Polish & Persistence) PHASE 5: QUALITY ASSURANCE**
 
-Phase 3 Visual Polish is complete (screen shake, CPUParticles2D explosions, HUD power-up floating text). Now expanding content (adding more board layouts).
+Phase 4 Content Expansion is complete (replaced random grid generator with 12 hand-crafted ASCII board layouts for the campaign). Moving to Quality Assurance.
 
 ## Current Stage
 
@@ -12,7 +12,7 @@ Phase 3 Visual Polish is complete (screen shake, CPUParticles2D explosions, HUD 
 
 ## Last Known Good Commit
 
-`pending` — feat(stage6): implement visual polish (screen shake, particles, HUD messages)
+`pending` — feat(stage6): replace random generator with 12 handcrafted ASCII campaign boards
 
 ## Branch
 
@@ -20,15 +20,13 @@ Phase 3 Visual Polish is complete (screen shake, CPUParticles2D explosions, HUD 
 
 ## Completed This Session
 
-- Implemented Screen Shake via dynamic `Camera2D` creation in `game.gd`. Shakes on brick destruction and heavily on ball loss.
-- Upgraded `brick_explosion.gd` to use true `CPUParticles2D` for classic arcade visual feedback, matching the brick's color.
-- Upgraded HUD to support temporary floating text messages, used to display power-up names on collection.
+- Implemented 12 classic-style ASCII layout boards in `board_generator.gd`.
+- Wired `brick.damaged` to `game._on_brick_damaged` for proper multi-hit audio feedback.
 - Synced `SESSION_STATE.md`.
 
 ## Current Findings
 
-- The core mechanics and Game feel match DX-Ball standards.
-- Visual polish elements successfully execute without breaking physics.
+- The handcrafted boards vastly improve the pacing and nostalgia-feel of the game.
 
 ## Current Failure
 
@@ -36,7 +34,6 @@ None.
 
 ## Next Actions
 
-1. Commit visual polish changes.
-2. Advance to Phase 4 (Content Expansion).
-3. Review `board_generator.gd` or `campaign_manager.gd` to see how boards are defined.
-4. Add 3-5 new creative board layouts.
+1. Commit Content Expansion changes.
+2. Advance to Stage 6 Phase 5: QA (Full Playthrough).
+3. If complete, generate macOS `.app` build (Stage 12).

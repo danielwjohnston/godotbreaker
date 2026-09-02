@@ -340,3 +340,7 @@ func _process(delta):
 				randf_range(-shake_intensity, shake_intensity),
 				randf_range(-shake_intensity, shake_intensity)
 			)
+
+
+func _on_brick_damaged(brick):
+	audio_manager.play_brick_damaged()
