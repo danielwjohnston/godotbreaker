@@ -20,6 +20,7 @@ var max_health: int = 1
 var is_destroyed: bool = false
 
 var _visual: ColorRect
+var _collision_shape: CollisionShape2D
 
 signal destroyed(brick: Brick)
 signal damaged(brick: Brick)
@@ -29,9 +30,9 @@ func _ready():
 
 	var shape := RectangleShape2D.new()
 	shape.size = BRICK_SIZE
-	var collision_shape := CollisionShape2D.new()
-	collision_shape.shape = shape
-	add_child(collision_shape)
+	_collision_shape = CollisionShape2D.new()
+	_collision_shape.shape = shape
+	add_child(_collision_shape)
 
 	_visual = ColorRect.new()
 	_visual.size = BRICK_SIZE
@@ -92,6 +93,10 @@ func destroy():
 	if is_destroyed:
 		return
 	is_destroyed = true
+	# queue_free() is deferred, so the collider would still be solid for the rest
+	# of this frame. Disable it now.
+	if _collision_shape:
+		_collision_shape.set_deferred("disabled", true)
 	destroyed.emit(self)
 	queue_free()
 

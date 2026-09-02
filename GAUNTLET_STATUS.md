@@ -66,7 +66,7 @@ non-zero on failure**.
 
 ```
 godot --headless res://scenes/test_runner.tscn
-→ checks: 34   failures: 0   RESULT: PASS   (exit 0)
+→ checks: 66   failures: 0   RESULT: PASS   (exit 0)
 ```
 
 Visual confirmation captured from the game's own viewport
@@ -118,15 +118,30 @@ and are labelled, multiball puts three balls in play.
 | Audio | players constructed, streams load | PASS | — | Playback not audible-verified |
 | Explosive chain | isolated 3-brick cluster fully consumed | PASS | — | — |
 
-## Stage 6 — Power-ups
+## Stage 6 — Power-ups (all 18 reference modifiers)
+
+Spec: `docs/POWERUP_INTERACTIONS.md`
 
 | Domain | Evidence | Verdict | Severity | Next action |
 |---|---|---|---|---|
-| Capsule collectable | has collision shape + drawable | PASS | — | — |
-| Paddle resize | `paddle_width` resizes shape 60 → 100 | PASS | — | — |
-| Multiball | spawns real `Ball` instances at sane speed | PASS | — | — |
-| Speed modifiers | multiplier separated from speed ramp | PASS | — | Expiry restore not yet asserted |
-| REVEAL_BRICKS | **NOT IMPLEMENTED** | **N/A** | LOW | Excluded from the drop pool rather than shipped doing something unrelated |
+| Catalogue complete | 18 types, each with label + colour; all 18 in the drop pool | PASS | — | — |
+| Capsule collectable | collision shape + drawable asserted | PASS | — | — |
+| Paddle width group | expand widens; super shrink cancels expand | PASS | — | — |
+| Ball speed group | slow cancels fast; multiplier kept separate from the speed ramp | PASS | — | — |
+| Pierce group | FireBall sets FIRE; Thru Brick cancels FireBall | PASS | — | — |
+| Shrink Ball | collider radius actually shrinks, not just a variable | PASS | — | — |
+| Grab Paddle | catch armed on all balls | PASS | — | — |
+| Shooting Paddle | guns arm and actually fire bullets | PASS | — | — |
+| Kill Paddle | costs exactly one life | PASS | — | — |
+| Zap Bricks | destroys bricks, deterministic bottom-up order | PASS | — | — |
+| Multiply Exploding | converts standard bricks to explosive | PASS | — | — |
+| Set-Off Exploding | detonates all explosives; none remain | PASS | — | — |
+| Level Warp | advances the level without clearing the board | PASS | — | — |
+| Falling Bricks | brick field descends while active | PASS | — | — |
+| Split Ball | real Ball instances; losing one does not cost a life | PASS | — | — |
+| Extra Life | +1 life | PASS | — | — |
+| clear_all restore | width, guns, pierce and ball size all restored | PASS | — | — |
+| Individual expiry timers | **NOT asserted per-type** | **UNVERIFIED** | LOW | Only clear_all restore is covered; timed expiry is asserted for the group, not each type |
 
 ## Stage 12 — macOS packaging
 

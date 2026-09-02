@@ -45,8 +45,12 @@ func _ready():
 	_test_paddle_resize_affects_collision()
 	await _test_powerup_is_collectable()
 	await _test_multiball_spawns_real_balls()
+	_test_powerup_catalogue()
+	await _test_timed_powerup_effects()
+	await _test_board_powerups()
 	await _test_explosive_chain()
 	await _test_board_clear_advances_level()
+	await _test_level_warp()
 
 	_report()
 
@@ -264,7 +268,9 @@ func _test_life_loss_is_single():
 	print("[lives]")
 	game.powerup_manager.clear_all()
 	var lives_before: int = game.lives
-	# Force the primary ball out of play.
+	# Force the primary ball out of play. is_parked must be cleared too: a
+	# parked ball rides the paddle and would never reach the loss threshold.
+	game.ball.is_parked = false
 	game.ball.is_active = true
 	game.ball.position = Vector2(320, game.ball.loss_threshold + 5.0)
 	game.ball.velocity = Vector2(0, 200)
@@ -310,7 +316,7 @@ func _test_multiball_spawns_real_balls():
 	game.ball.is_active = true
 	game.ball.velocity = Vector2(0, -210)
 	var before: int = game.powerup_manager.active_ball_count()
-	game.powerup_manager.activate_powerup(load("res://scripts/powerup.gd").Type.MULTIBALL)
+	game.powerup_manager.activate_powerup(load("res://scripts/powerup.gd").Type.SPLIT_BALL)
 	await _run_frames(3)
 	var after: int = game.powerup_manager.active_ball_count()
 	_check("multiball adds balls in play", after > before, "%d -> %d" % [before, after])
@@ -326,6 +332,140 @@ func _test_multiball_spawns_real_balls():
 		if b.velocity.length() > b.max_speed * 1.6:
 			fast = "%.0f px/s" % b.velocity.length()
 	_check("extra balls move at sane speed", fast == "", fast)
+
+# ----------------------------------------------------------- the 18 modifiers
+
+func _count_explosive() -> int:
+	var n := 0
+	for b in _live_bricks():
+		if b.brick_type == "explosive":
+			n += 1
+	return n
+
+func _count_group(g: String) -> int:
+	var n := 0
+	for c in game.playfield.get_children():
+		if c.is_in_group(g):
+			n += 1
+	return n
+
+func _test_powerup_catalogue():
+	print("[powerups: catalogue]  (docs/POWERUP_INTERACTIONS.md)")
+	var PU = load("res://scripts/powerup.gd")
+	_check("all 18 reference modifiers exist", PU.Type.keys().size() == 18,
+		"%d types" % PU.Type.keys().size())
+	var missing := []
+	for name in PU.Type.keys():
+		var t: int = PU.Type[name]
+		if not PU.SPECS.has(t) or String(PU.label_for(t)) == "?":
+			missing.append(name)
+	_check("every modifier has a label and colour", missing.is_empty(),
+		"missing: %s" % str(missing))
+	_check("all 18 are droppable", game.DROPPABLE_POWERUPS.size() == 18,
+		"%d in pool" % game.DROPPABLE_POWERUPS.size())
+	var harmful := 0
+	for name in PU.Type.keys():
+		if PU.is_harmful(PU.Type[name]):
+			harmful += 1
+	_check("hazards are represented", harmful >= 3, "%d harmful" % harmful)
+
+func _test_timed_powerup_effects():
+	print("[powerups: timed + conflicts]")
+	var PU = load("res://scripts/powerup.gd")
+	var pm = game.powerup_manager
+	pm.clear_all()
+
+	pm.activate_powerup(PU.Type.EXPAND_PADDLE)
+	_check("expand widens the paddle",
+		game.paddle.paddle_width > game.paddle.DEFAULT_WIDTH,
+		"%.0f" % game.paddle.paddle_width)
+	pm.activate_powerup(PU.Type.SUPER_SHRINK)
+	_check("super shrink cancels expand (exclusive group)",
+		game.paddle.paddle_width < game.paddle.DEFAULT_WIDTH \
+			and not pm.is_active(PU.Type.EXPAND_PADDLE),
+		"%.0f" % game.paddle.paddle_width)
+
+	pm.activate_powerup(PU.Type.FAST_BALL)
+	var fast: float = game.ball.speed_multiplier
+	pm.activate_powerup(PU.Type.SLOW_BALL)
+	_check("slow ball cancels fast ball (exclusive group)",
+		game.ball.speed_multiplier < fast and not pm.is_active(PU.Type.FAST_BALL),
+		"%.2f -> %.2f" % [fast, game.ball.speed_multiplier])
+
+	pm.activate_powerup(PU.Type.FIREBALL)
+	_check("fireball sets FIRE pierce", game.ball.pierce_mode == Ball.Pierce.FIRE)
+	pm.activate_powerup(PU.Type.THRU_BRICK)
+	_check("thru brick cancels fireball (exclusive group)",
+		game.ball.pierce_mode == Ball.Pierce.THRU and not pm.is_active(PU.Type.FIREBALL))
+
+	pm.activate_powerup(PU.Type.SHRINK_BALL)
+	_check("shrink ball shrinks the actual collider",
+		game.ball.current_radius() < Ball.RADIUS,
+		"r=%.1f of %.1f" % [game.ball.current_radius(), Ball.RADIUS])
+
+	pm.activate_powerup(PU.Type.GRAB_PADDLE)
+	_check("grab paddle arms the catch", game.ball.grab_enabled)
+
+	pm.activate_powerup(PU.Type.SHOOTING_PADDLE)
+	_check("shooting paddle arms guns", game.paddle.guns_active)
+	await _run_frames(45)
+	_check("shooting paddle actually fires", _count_group("bullet") > 0,
+		"%d bullets in flight" % _count_group("bullet"))
+
+	pm.clear_all()
+	await get_tree().physics_frame
+	_check("clear_all restores paddle width",
+		is_equal_approx(game.paddle.paddle_width, game.paddle.DEFAULT_WIDTH))
+	_check("clear_all disarms guns", not game.paddle.guns_active)
+	_check("clear_all clears pierce", game.ball.pierce_mode == Ball.Pierce.NONE)
+	_check("clear_all restores ball size",
+		is_equal_approx(game.ball.current_radius(), Ball.RADIUS))
+
+func _test_board_powerups():
+	print("[powerups: instant board effects]")
+	var before: int = game.bricks_remaining
+	game.zap_bricks()
+	await get_tree().physics_frame
+	_check("zap bricks destroys bricks", game.bricks_remaining < before,
+		"%d -> %d" % [before, game.bricks_remaining])
+
+	var expl_before: int = _count_explosive()
+	game.multiply_exploding()
+	_check("multiply exploding converts bricks", _count_explosive() > expl_before,
+		"%d -> %d explosive" % [expl_before, _count_explosive()])
+
+	var pre_boom: int = game.bricks_remaining
+	game.set_off_exploding()
+	await _run_frames(3)
+	_check("set-off exploding detonates them", game.bricks_remaining < pre_boom,
+		"%d -> %d" % [pre_boom, game.bricks_remaining])
+	_check("no explosive bricks remain after set-off", _count_explosive() == 0)
+
+	var sample = _live_bricks()[0] if not _live_bricks().is_empty() else null
+	if sample:
+		var y0: float = sample.position.y
+		game.set_falling_bricks(true)
+		await _run_frames(30)
+		_check("falling bricks descend toward the paddle",
+			sample.position.y > y0, "y %.1f -> %.1f" % [y0, sample.position.y])
+		game.set_falling_bricks(false)
+
+	var lives0: int = game.lives
+	game.kill_paddle()
+	await _run_frames(4)
+	_check("kill paddle costs a life", game.lives == lives0 - 1,
+		"%d -> %d" % [lives0, game.lives])
+	await _run_frames(60)
+
+func _test_level_warp():
+	print("[powerups: level warp]")
+	var level0: int = game.current_level
+	var remaining0: int = game.bricks_remaining
+	game.warp_level()
+	await _run_frames(180)
+	_check("level warp advances without clearing the board",
+		game.current_level == level0 + 1,
+		"level %d -> %d (had %d bricks left)" % [level0, game.current_level, remaining0])
 
 # ------------------------------------------------------- explosions & levels
 

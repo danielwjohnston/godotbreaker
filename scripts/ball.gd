@@ -18,6 +18,12 @@ const RADIUS := 5.0
 const BALL_LIGHT := Color(0.96, 0.96, 0.94)
 const BALL_DARK := Color(0.86, 0.16, 0.16)
 const BALL_SEGMENTS := 24
+
+## How the ball treats destructible bricks.
+##   NONE - normal bounce
+##   THRU - passes through, applying one damage (Thru Brick)
+##   FIRE - passes through, destroying outright (FireBall)
+enum Pierce { NONE, THRU, FIRE }
 const MAX_SUBSTEPS := 4
 const PADDLE_MAX_ANGLE_DEG := 60.0
 const MIN_HORIZONTAL_BIAS := 0.12
@@ -47,6 +53,23 @@ var is_active: bool = false
 ## paddle waiting to be served. Distinct from `not is_active`, which is also
 ## true during the post-death pause before the next ball is served.
 var is_parked: bool = false
+var pierce_mode: int = Pierce.NONE
+## Grab Paddle: the ball sticks to the paddle on contact so the player can aim.
+var grab_enabled: bool = false
+var radius_scale: float = 1.0: set = _set_radius_scale
+
+var _shape: CircleShape2D
+var _spinner: Node2D
+
+func _set_radius_scale(value: float) -> void:
+	radius_scale = clampf(value, 0.4, 2.0)
+	if _shape:
+		_shape.radius = RADIUS * radius_scale
+	if _spinner:
+		_spinner.scale = Vector2.ONE * radius_scale
+
+func current_radius() -> float:
+	return RADIUS * radius_scale
 var is_primary: bool = true
 var collision_count: int = 0
 
@@ -61,10 +84,10 @@ func _ready():
 	add_to_group("ball")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
 
-	var shape := CircleShape2D.new()
-	shape.radius = RADIUS
+	_shape = CircleShape2D.new()
+	_shape.radius = RADIUS * radius_scale
 	var collision_shape := CollisionShape2D.new()
-	collision_shape.shape = shape
+	collision_shape.shape = _shape
 	add_child(collision_shape)
 
 	_build_checkered_disc()
@@ -86,7 +109,9 @@ func _build_checkered_disc() -> void:
 	"""
 	var spinner := Node2D.new()
 	spinner.name = "Spinner"
+	spinner.scale = Vector2.ONE * radius_scale
 	add_child(spinner)
+	_spinner = spinner
 
 	var disc := Polygon2D.new()
 	disc.color = BALL_LIGHT
@@ -124,7 +149,7 @@ func rest_on_paddle(paddle) -> void:
 	"""
 	var half_w: float = paddle.paddle_width / 2.0
 	position.x = clampf(paddle.position.x, half_w, PLAYFIELD.size.x - half_w)
-	position.y = paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - RADIUS - 1.0
+	position.y = paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - current_radius() - 1.0
 
 func launch(paddle_x: float):
 	"""Initial launch from rest. Angle follows where the ball sits on the paddle."""
@@ -179,9 +204,30 @@ func _physics_process(delta: float):
 		remaining = collision.get_remainder()
 
 		if collider is Paddle:
-			_bounce_off_paddle(collider)
 			paddle_hit.emit(collider.position.x)
+			if grab_enabled:
+				# Grab Paddle: hold the ball so the player can aim the next serve.
+				velocity = Vector2.ZERO
+				is_active = false
+				is_parked = true
+				rest_on_paddle(collider)
+				return
+			_bounce_off_paddle(collider)
 		elif collider is Brick:
+			if pierce_mode != Pierce.NONE and not collider.is_indestructible():
+				# Pass THROUGH rather than bouncing.
+				brick_hit.emit(collider)
+				if pierce_mode == Pierce.FIRE:
+					collider.destroy()
+				else:
+					collider.take_damage(1)
+				_register_impact()
+				# Step clear of the brick so the next sweep does not re-hit a
+				# multi-hit brick that survived the pass.
+				var step := Brick.BRICK_SIZE.length() * 0.5 + current_radius() + 1.0
+				position += velocity.normalized() * step
+				remaining = remaining.normalized() * maxf(remaining.length() - step, 0.0)
+				continue
 			_bounce(normal)
 			_register_impact()
 			brick_hit.emit(collider)
@@ -231,7 +277,7 @@ func _bounce_off_paddle(paddle):
 	velocity = _clamp_direction(dir) * effective_speed()
 	_register_impact()
 	# Nudge clear so a slow ball cannot re-collide with the paddle next frame.
-	position.y = minf(position.y, paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - RADIUS - 1.0)
+	position.y = minf(position.y, paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - current_radius() - 1.0)
 
 func _register_impact():
 	collision_count += 1
@@ -241,12 +287,13 @@ func _register_impact():
 
 func _enforce_bounds():
 	"""Failsafe only. Real bounces come from the wall bodies."""
-	if position.x < RADIUS:
-		position.x = RADIUS
+	var r := current_radius()
+	if position.x < r:
+		position.x = r
 		velocity.x = absf(velocity.x)
-	elif position.x > PLAYFIELD.size.x - RADIUS:
-		position.x = PLAYFIELD.size.x - RADIUS
+	elif position.x > PLAYFIELD.size.x - r:
+		position.x = PLAYFIELD.size.x - r
 		velocity.x = -absf(velocity.x)
-	if position.y < RADIUS:
-		position.y = RADIUS
+	if position.y < r:
+		position.y = r
 		velocity.y = absf(velocity.y)

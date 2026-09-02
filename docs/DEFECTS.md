@@ -225,12 +225,17 @@ ASCII boards were dead code; play used three tiny hardcoded 4×4 test grids.
 
 | ID | Severity | Issue |
 |---|---|---|
+| D-024 | LOW | Capsules dropped on a cleared board used to survive into the next one (Level Warp could instantly re-complete a fresh board). Fixed by clearing capsules and bullets in `build_board()`; noted here because it was found only by the board-clear assertion, not by review |
+
+
+| ID | Severity | Issue |
+|---|---|---|
 | ~~D-017~~ | — | CLOSED — board clear → level advance now asserted (level 1→2, 32-brick board built, flag cleared, ball re-parked) |
 | ~~D-018~~ | — | CLOSED — explosive chain asserted (isolated 3-brick cluster fully consumed) |
 | D-019 | MEDIUM | Frame-rate independence untested at 120 Hz / under spikes (§51) |
 | D-020 | MEDIUM | Input latency never measured (§52) |
 | D-021 | MEDIUM | `campaign_stats_screen.gd` calls `campaign_manager.get_level_name()`, which calls `board_generator.get_difficulty_tier()` — removed when the generator moved to ASCII boards. Latent break; screen is currently never instantiated |
-| D-022 | LOW | Power-up expiry restore path not asserted |
+| ~~D-022~~ | — | CLOSED — clear_all restore asserted for width, guns, pierce and ball size |
 | D-023 | LOW | `main_menu.gd` / `level_select_screen.gd` coordinates not revalidated for 640×480; neither is wired into the game flow |
 
 ---

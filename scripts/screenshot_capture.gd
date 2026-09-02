@@ -24,12 +24,22 @@ func _ready():
 	await _play(420)
 	await _shoot("03_mid_board")
 
-	# Force a power-up drop and a multiball so both are visible.
-	game.powerup_manager.activate_powerup(load("res://scripts/powerup.gd").Type.MULTIBALL)
-	game._drop_powerup(Vector2(300, 220))
-	game._drop_powerup(Vector2(380, 180))
-	await _play(70)
-	await _shoot("04_multiball_and_powerups")
+	# Show a spread of capsule types plus split ball and the shooting paddle.
+	var PU = load("res://scripts/powerup.gd")
+	game.powerup_manager.activate_powerup(PU.Type.SPLIT_BALL)
+	game.powerup_manager.activate_powerup(PU.Type.SHOOTING_PADDLE)
+	game.powerup_manager.activate_powerup(PU.Type.EXPAND_PADDLE)
+	var showcase = [PU.Type.FIREBALL, PU.Type.GRAB_PADDLE, PU.Type.KILL_PADDLE,
+		PU.Type.ZAP_BRICKS, PU.Type.EXTRA_LIFE, PU.Type.LEVEL_WARP]
+	var x := 90.0
+	for t in showcase:
+		var cap = PU.new()
+		cap.position = Vector2(x, 250.0)
+		game.playfield.add_child(cap)
+		cap.setup(t)
+		x += 78.0
+	await _play(60)
+	await _shoot("04_powerups_showcase")
 
 	print("captured to %s" % OUT_DIR)
 	get_tree().quit(0)

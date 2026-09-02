@@ -11,12 +11,20 @@ const DEFAULT_WIDTH := 60.0
 const PADDLE_HEIGHT := 10.0
 const PLAYFIELD_WIDTH := 640.0
 const PADDLE_COLOR := Color(0.85, 0.88, 0.95)
+const GUN_COLOR := Color(1.0, 0.72, 0.3)
+const FIRE_INTERVAL := 0.42
+const BulletScript = preload("res://scripts/bullet.gd")
 
 var paddle_width: float = DEFAULT_WIDTH: set = _set_paddle_width
 var target_x: float = PLAYFIELD_WIDTH / 2.0
 
 var _collision_shape: CollisionShape2D
 var _visual: ColorRect
+var guns_active: bool = false
+var _fire_cooldown: float = 0.0
+var _gun_marks: Array = []
+
+signal bullet_fired(bullet)
 
 func _ready():
 	add_to_group("paddle")
@@ -54,6 +62,7 @@ func _apply_width() -> void:
 		_visual.size = Vector2(paddle_width, PADDLE_HEIGHT)
 		_visual.position = Vector2(-paddle_width / 2.0, -PADDLE_HEIGHT / 2.0)
 		_visual.color = PADDLE_COLOR
+	_position_gun_marks()
 
 func min_x() -> float:
 	return paddle_width / 2.0
@@ -69,8 +78,54 @@ func _input(event: InputEvent):
 		# is already through the canvas transform and is correct at any scale.
 		target_x = get_global_mouse_position().x
 
-func _physics_process(_delta):
+func set_guns_active(value: bool) -> void:
+	"""Shooting Paddle: equip or remove the paddle guns."""
+	guns_active = value
+	_fire_cooldown = 0.0
+	for m in _gun_marks:
+		if is_instance_valid(m):
+			m.queue_free()
+	_gun_marks.clear()
+	if not guns_active:
+		return
+	# Two small muzzle marks so the armed state is readable.
+	for side in [-1.0, 1.0]:
+		var mark := ColorRect.new()
+		mark.color = GUN_COLOR
+		mark.size = Vector2(4, 5)
+		mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(mark)
+		_gun_marks.append(mark)
+	_position_gun_marks()
+
+func _position_gun_marks() -> void:
+	if _gun_marks.size() < 2:
+		return
+	var inset := 5.0
+	_gun_marks[0].position = Vector2(-paddle_width / 2.0 + inset - 2.0, -PADDLE_HEIGHT / 2.0 - 5.0)
+	_gun_marks[1].position = Vector2(paddle_width / 2.0 - inset - 2.0, -PADDLE_HEIGHT / 2.0 - 5.0)
+
+func _fire() -> void:
+	var parent := get_parent()
+	if parent == null:
+		return
+	for side in [-1.0, 1.0]:
+		var b = BulletScript.new()
+		b.position = position + Vector2(side * (paddle_width / 2.0 - 5.0), -PADDLE_HEIGHT)
+		# Fired from _physics_process; defer so the Area2D is not inserted
+		# mid-flush.
+		parent.call_deferred("add_child", b)
+		bullet_fired.emit(b)
+
+func _physics_process(delta):
 	position.x = clampf(target_x, min_x(), max_x())
+
+	if guns_active:
+		_position_gun_marks()
+		_fire_cooldown -= delta
+		if _fire_cooldown <= 0.0:
+			_fire_cooldown = FIRE_INTERVAL
+			_fire()
 
 func get_impact_zone(ball_x: float) -> float:
 	"""Where the ball struck the paddle: 0.0 = left edge, 1.0 = right edge."""

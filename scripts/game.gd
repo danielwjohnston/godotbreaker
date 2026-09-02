@@ -23,17 +23,23 @@ const POWERUP_DROP_CHANCE := 0.24
 const EXPLOSION_RADIUS := 46.0
 const BOARD_TRANSITION_DELAY := 1.6
 
-## REVEAL_BRICKS is deliberately absent: it has no honest implementation yet
-## (there are no hidden bricks to reveal), so it is not dropped rather than
-## shipped doing something unrelated.
+## All 18 reference modifiers drop from one pool, hazards included: deciding
+## whether to catch a falling capsule is core to the original's feel.
+## See docs/POWERUP_INTERACTIONS.md
 const DROPPABLE_POWERUPS := [
-	PowerUpScript.Type.EXPAND_PADDLE,
-	PowerUpScript.Type.SHRINK_PADDLE,
-	PowerUpScript.Type.SLOW_BALL,
-	PowerUpScript.Type.FAST_BALL,
-	PowerUpScript.Type.EXTRA_LIFE,
-	PowerUpScript.Type.MULTIBALL,
+	PowerUpScript.Type.EXPAND_PADDLE, PowerUpScript.Type.SHRINK_PADDLE,
+	PowerUpScript.Type.SUPER_SHRINK, PowerUpScript.Type.GRAB_PADDLE,
+	PowerUpScript.Type.SHOOTING_PADDLE, PowerUpScript.Type.KILL_PADDLE,
+	PowerUpScript.Type.SPLIT_BALL, PowerUpScript.Type.SHRINK_BALL,
+	PowerUpScript.Type.FAST_BALL, PowerUpScript.Type.SLOW_BALL,
+	PowerUpScript.Type.FIREBALL, PowerUpScript.Type.THRU_BRICK,
+	PowerUpScript.Type.SET_OFF_EXPLODING, PowerUpScript.Type.LEVEL_WARP,
+	PowerUpScript.Type.ZAP_BRICKS, PowerUpScript.Type.MULTIPLY_EXPLODING,
+	PowerUpScript.Type.FALLING_BRICKS, PowerUpScript.Type.EXTRA_LIFE,
 ]
+const ZAP_BRICK_COUNT := 8
+const MULTIPLY_CONVERT_COUNT := 6
+const FALLING_BRICKS_SPEED := 9.0
 
 var score: int = 0
 var lives: int = STARTING_LIVES
@@ -60,6 +66,7 @@ var shake_decay: float = 5.0
 var hud
 var game_over_screen
 
+var falling_bricks_active: bool = false
 var _explosion_queue: Array = []
 var _resolving_explosions: bool = false
 
@@ -170,6 +177,7 @@ func _toggle_pause():
 
 func build_board():
 	is_board_complete_flag = false
+	_clear_falling_powerups()
 	for child in bricks_container.get_children():
 		child.queue_free()
 	bricks_remaining = board_generator.create_board(current_level, bricks_container, self)
@@ -184,15 +192,21 @@ func reset_ball():
 	ball.reset_position(paddle.position.x)
 	ball.rest_on_paddle(paddle)
 
-func _physics_process(_delta):
+func _physics_process(_delta: float):
 	# While parked, the ball rides the paddle so it always launches from wherever
 	# the player has positioned it.
 	if is_game_over or is_board_complete_flag:
 		return
 	# Gate on is_parked, not `not is_active`: during the post-death pause the
 	# ball is inactive but must NOT snap to the paddle yet.
-	if is_instance_valid(ball) and ball.is_parked:
+	# parked and active are mutually exclusive by definition; require both so a
+	# ball that is genuinely in flight can never be yanked back to the paddle.
+	if is_instance_valid(ball) and ball.is_parked and not ball.is_active:
 		ball.rest_on_paddle(paddle)
+
+	if falling_bricks_active:
+		for brick in _live_bricks():
+			brick.position.y += FALLING_BRICKS_SPEED * _delta
 
 func grant_extra_life():
 	lives += 1
@@ -226,6 +240,10 @@ func _on_ball_lost(_lost_ball):
 		_connect_primary_ball(survivor)
 		return
 
+	await lose_life()
+
+func lose_life():
+	"""Spend one life and serve the next ball. Shared by ball loss and Kill Paddle."""
 	lives -= 1
 	lives_changed.emit(lives)
 	audio_manager.play_life_lost()
@@ -238,6 +256,94 @@ func _on_ball_lost(_lost_ball):
 	await get_tree().create_timer(0.6).timeout
 	if not is_game_over and not is_board_complete_flag:
 		reset_ball()
+
+# ------------------------------------------------------- power-up board effects
+
+func kill_paddle():
+	"""Kill Paddle (harmful, INSTANT): costs a life immediately."""
+	if is_game_over or is_board_complete_flag:
+		return
+	ball.is_active = false
+	ball.is_parked = false
+	shake_screen(8.0)
+	await lose_life()
+
+func warp_level():
+	"""Level Warp (INSTANT): complete the board without clearing it."""
+	if is_game_over or is_board_complete_flag:
+		return
+	_board_complete()
+
+func zap_bricks():
+	"""Zap Bricks (INSTANT): destroy a selection of bricks outright.
+
+	Chosen bottom-up in a stable order so the same board always zaps the same
+	bricks -- deterministic, and it opens the field from the side nearest the
+	player rather than at random.
+	"""
+	var live := _live_bricks()
+	live.sort_custom(func(a, b):
+		if a.position.y == b.position.y:
+			return a.position.x < b.position.x
+		return a.position.y > b.position.y)
+	var zapped := 0
+	for brick in live:
+		if zapped >= ZAP_BRICK_COUNT:
+			break
+		if is_instance_valid(brick) and not brick.is_destroyed:
+			brick.destroy()
+			zapped += 1
+	if zapped > 0:
+		audio_manager.play_explosion()
+		shake_screen(5.0)
+
+func set_off_exploding():
+	"""Set-Off Exploding (INSTANT): detonate every explosive brick, with chains."""
+	var any := false
+	for brick in _live_bricks():
+		if brick.brick_type == "explosive":
+			_explosion_queue.append(brick.position)
+			brick.destroy()
+			any = true
+	if any:
+		audio_manager.play_explosion()
+		shake_screen(6.0)
+		_resolve_explosions()
+
+func multiply_exploding():
+	"""Multiply Exploding (INSTANT): convert standard bricks to explosive."""
+	var converted := 0
+	for brick in _live_bricks():
+		if converted >= MULTIPLY_CONVERT_COUNT:
+			break
+		if brick.brick_type == "standard":
+			brick.setup("explosive", 1, 50, Color(1.0, 0.55, 0.15))
+			converted += 1
+
+func set_falling_bricks(value: bool):
+	"""Falling Bricks (harmful, TIMED): the brick field descends."""
+	falling_bricks_active = value
+
+func _clear_falling_powerups():
+	"""Remove capsules still in flight.
+
+	A capsule dropped on the previous board must not land on the next one --
+	Level Warp arriving a frame after a board was built would immediately
+	complete the fresh board.
+	"""
+	# Match by group rather than class_name: a newly added script's class_name
+	# is not resolvable until Godot rescans, and groups do not have that
+	# dependency.
+	for c in playfield.get_children():
+		if c.is_in_group("powerup") or c.is_in_group("bullet"):
+			c.queue_free()
+
+func _live_bricks() -> Array:
+	var out := []
+	for c in bricks_container.get_children():
+		if c is Brick and not c.is_destroyed:
+			out.append(c)
+	return out
 
 # ------------------------------------------------------------------ scoring
 
@@ -294,11 +400,14 @@ func _resolve_explosions():
 	_resolving_explosions = false
 
 func _drop_powerup(at_position: Vector2):
+	# Capsules drop from _on_brick_destroyed, which runs inside the physics
+	# flush; adding an Area2D there raises "Can't change this state while
+	# flushing queries". Defer the insertion.
 	var powerup = PowerUpScript.new()
 	powerup.position = at_position
-	playfield.add_child(powerup)
 	powerup.setup(DROPPABLE_POWERUPS[rng.randi() % DROPPABLE_POWERUPS.size()])
 	powerup.collected.connect(powerup_manager.activate_powerup)
+	playfield.call_deferred("add_child", powerup)
 	audio_manager.play_powerup_spawn()
 
 func _spawn_explosion_effect(at_position: Vector2, color: Color):
@@ -356,22 +465,10 @@ func _on_powerup_expired(_powerup_type: int):
 	pass
 
 func _powerup_label(t: int) -> String:
-	match t:
-		PowerUpScript.Type.EXPAND_PADDLE: return "WIDE PADDLE"
-		PowerUpScript.Type.SHRINK_PADDLE: return "NARROW PADDLE"
-		PowerUpScript.Type.SLOW_BALL: return "SLOW BALL"
-		PowerUpScript.Type.FAST_BALL: return "FAST BALL"
-		PowerUpScript.Type.EXTRA_LIFE: return "EXTRA LIFE"
-		PowerUpScript.Type.MULTIBALL: return "MULTIBALL"
-	return "POWER-UP"
+	return PowerUpScript.label_for(t)
 
 func _powerup_color(t: int) -> Color:
-	match t:
-		PowerUpScript.Type.SHRINK_PADDLE, PowerUpScript.Type.FAST_BALL:
-			return Color(1.0, 0.45, 0.45)
-		PowerUpScript.Type.EXTRA_LIFE:
-			return Color(0.5, 1.0, 0.6)
-	return Color(0.5, 0.9, 1.0)
+	return PowerUpScript.color_for(t)
 
 # ----------------------------------------------------------------- screenshake
 
