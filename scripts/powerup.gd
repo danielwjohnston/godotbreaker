@@ -13,7 +13,7 @@ class_name PowerUp
 
 enum Type { EXPAND_PADDLE, SHRINK_PADDLE, SLOW_BALL, FAST_BALL, EXTRA_LIFE, MULTIBALL, REVEAL_BRICKS }
 
-const CAPSULE_SIZE := Vector2(20, 10)
+const CAPSULE_SIZE := Vector2(26, 14)
 const FALL_SPEED := 130.0
 const DESPAWN_Y := 500.0  # just past the 480px playfield floor
 
@@ -62,11 +62,11 @@ func _ready():
 	add_child(_visual)
 
 	_glyph = Label.new()
-	_glyph.size = CAPSULE_SIZE
-	_glyph.position = -CAPSULE_SIZE / 2.0
+	_glyph.size = CAPSULE_SIZE + Vector2(0, 8)
+	_glyph.position = -(CAPSULE_SIZE + Vector2(0, 8)) / 2.0
 	_glyph.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_glyph.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_glyph.add_theme_font_size_override("font_size", 9)
+	_glyph.add_theme_font_size_override("font_size", 11)
 	_glyph.add_theme_color_override("font_color", Color(0.05, 0.05, 0.08))
 	_glyph.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_glyph)

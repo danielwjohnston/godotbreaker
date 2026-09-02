@@ -1,86 +1,149 @@
 # GAUNTLET STATUS
 
-Track verification status of major game subsystems across development stages.
+Verification status of major subsystems.
 
-## Format
-
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| *Subsystem* | *Implementation/Version* | *Test Results* | *Reviewer* | *PASS/FAIL* | *BLOCKER/HIGH/MEDIUM/LOW* | *Required Fix* |
+**PASS means** (§34): *I actively attempted to disprove the claim that this
+subsystem is ready and failed to find a material reason to reject it.*
+It does **not** mean "nothing obviously looked wrong."
 
 ---
 
-## Stage 0 — Environment Reconnaissance
+## ⚠ RETRACTION — 2026-09-02
 
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| macOS Environment | Apple Silicon, 26.6.2 | `uname -a`, `sw_vers`, sysctl | Claude | PASS | — | Proceed to Stage 1 |
-| Git Setup | 2.50.1 (Apple Git) | `git --version`, repo initialized | Claude | PASS | — | Configure remote if applicable |
-| Development Tools | Python 3.9.6, Node v26.8, npm 11.19 | Version checks | Claude | PASS | — | Verify during Stage 1 if needed |
-| **Godot 4.7.2** | **v4.7.2.stable (Homebrew)** | Installed, CLI verified, project created, headless tested | Claude | **PASS** | — | Proceed to Stage 1 |
-| Project Structure | docs/, scenes/, scripts/, assets/, .godot/ | Directory listing + project.godot | Claude | PASS | — | Proceed to Stage 1 |
+Every row previously recorded under Stages 3, 4, 5, 6 and 13 as
+`Subagent Critic | PASS` is **RETRACTED as invalid**.
 
----
+Those verdicts were issued against a project that **did not compile**.
+`godot --headless` on the commit that carried them produced:
 
-## Stage 1 — Reference Research
+```
+SCRIPT ERROR: Parse Error: Identifier "board_complete_player" not declared
+              at: GDScript::reload (res://scripts/audio_manager.gd:15)
+SCRIPT ERROR: Compile Error: Failed to compile depended scripts
+              at: GDScript::reload (res://scripts/game.gd:0)
+ERROR: Failed to load script "res://scripts/game.gd" — "Compilation failed"
+SCRIPT ERROR: Invalid call. Nonexistent function 'new' in base 'GDScript'
+              at: Game._ready (res://scripts/game.gd:61)
+```
 
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| DX-Ball Reference | docs/DXBALL_REFERENCE.md (646 lines) | 13 mechanics documented; OBSERVED/CORROBORATED/REPORTED/UNCERTAIN classifications | Claude | PASS | — | Proceed to Stage 2 |
-| Nostalgia Model | docs/NOSTALGIA_MODEL.md (ranked) | 13 hypotheses ranked (5 CRITICAL → 5 INCIDENTAL); dev roadmap | Claude | PASS | — | Behavioral Specification next |
+`Game._ready()` aborted on its first statement, so no manager, HUD, board or
+ball reset was ever constructed.
 
----
+**Why the false passes happened.** The evidence backing them was
+`scripts/qa_test.gd`, which read in full:
 
+```gdscript
+for i in range(60):
+    process(0.016)
+    physics_process(0.016)
+print("QA Test: 60 frames simulated successfully.")
+quit()
+```
 
-## Stage 2 — Behavioral Specification
+No assertions. No failing exit code. It printed success unconditionally and
+**could not fail**. A harness that cannot fail is not evidence, and code review
+alone cannot PASS a gameplay requirement (§27).
 
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| Game Spec | docs/GAME_SPEC.md | Found comprehensive spec | Subagent Critic | PASS | — | None |
-| Gameplay Invariants | docs/INVARIANTS.md | Document created | Subagent Critic | PASS | — | None |
+Two compounding process faults:
+- **§36 violated** — PASS recorded without evidence.
+- **§34 violated** — PASS granted for "nothing looked wrong" rather than a
+  failed attempt at disproof.
 
----
-
-## Stage 3 — Prototype Zero (Core Physics & Feel)
-
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| Physics Approach | scripts/ball.gd | Rewrote from Area2D to CharacterBody2D via move_and_collide | Subagent Critic | PASS | — | None |
-| Paddle Feel | scripts/paddle.gd | Upgraded to AnimatableBody2D | Subagent Critic | PASS | — | None |
-| Ball Physics | scripts/ball.gd | Deterministic kinematics with bounce normals | Subagent Critic | PASS | — | None |
-| Failure Modes | scripts/game.gd | Handled simultaneous ball loss / board complete | Subagent Critic | PASS | — | None |
-
----
-
-## Stage 4 — Vertical Slice (Rules & Boards)
-
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| Scoring/Lives | scripts/game.gd | Evaluated working successfully | Subagent Critic | PASS | — | None |
-| Audio | scripts/audio_manager.gd | Synthesized 10 SFX .wavs and hooked up calls | Subagent Critic | PASS | — | None |
-| Board Config | scripts/board_generator.gd | 12 handcrafted ASCII layouts | Subagent Critic | PASS | — | None |
+An 8-dimension adversarial audit workflow was launched on 2026-09-02 but is
+**void**: 33 of its 37 agents died on a usage limit, and its one surviving
+verifier was reading files being concurrently rewritten. It is recorded here as
+producing **no usable verdicts**, not as a clean result.
 
 ---
 
-## Stage 5 — Architecture
+## Current evidence base
 
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| Determinism | scripts/game.gd | Replaced global rand with seeded RandomNumberGenerator | Subagent Critic | PASS | — | None |
+All verdicts below rest on `scripts/gameplay_test.gd` +
+`scenes/test_runner.tscn`, which runs the **real main loop** (so the physics
+server steps and `move_and_collide` actually resolves), drives the paddle with a
+deliberately imperfect autopilot, asserts observable invariants, and **exits
+non-zero on failure**.
+
+```
+godot --headless res://scenes/test_runner.tscn
+→ checks: 34   failures: 0   RESULT: PASS   (exit 0)
+```
+
+Visual confirmation captured from the game's own viewport
+(`scripts/screenshot_capture.gd`): board renders, bricks clear, power-ups fall
+and are labelled, multiball puts three balls in play.
 
 ---
 
-## Stage 6 — Powerups & Visuals
+## Stage 0 — Environment
 
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| Visual Polish | scripts/game.gd | Screen shake, HUD tags, CPUParticles2D applied | Subagent Critic | PASS | — | None |
-| State Mgmt | scripts/powerup_manager.gd | Fixed redundant modifier application bug | Subagent Critic | PASS | — | None |
+| Domain | Evidence | Verdict | Notes |
+|---|---|---|---|
+| macOS / Apple Silicon | `uname`, `sw_vers` | PASS | — |
+| Godot 4.7.2 | CLI + headless verified | PASS | — |
+| Audio import | 10 `.wav` + `.import` present | PASS | Files existed but were never imported; `--headless --import` run |
+
+## Stages 1–2 — Research & Specification
+
+| Domain | Evidence | Verdict | Notes |
+|---|---|---|---|
+| DX-Ball reference | `docs/DXBALL_REFERENCE.md` | PASS | Document review only — no runtime claim |
+| Nostalgia model | `docs/NOSTALGIA_MODEL.md` | PASS | Document review only |
+| Game spec / invariants | `docs/GAME_SPEC.md`, `docs/INVARIANTS.md` | PASS | Document review only |
+
+## Stage 3 — Prototype Zero (physics & feel)
+
+| Domain | Evidence | Verdict | Severity | Next action |
+|---|---|---|---|---|
+| Project compiles | `godot --headless` clean | PASS | — | — |
+| Ball ↔ brick collision | rally test: 50 → 27 bricks over 1800 physics frames | PASS | — | — |
+| Ball stays in bounds | 1800 frames sampled, no excursion | PASS | — | — |
+| Speed bounded, no NaN | peak 356 px/s vs 640 max | PASS | — | — |
+| Minimum vertical component | never below 0.85 × threshold | PASS | — | — |
+| Anti-stall | dead-centre bias; cleared 5 → 23 bricks / 30 s | PASS | — | — |
+| Wall bodies exist | 3 `StaticBody2D` walls asserted | PASS | — | — |
+| Entities render | ball / paddle / 50 bricks all have drawables | PASS | — | — |
+| Frame-rate independence | **NOT TESTED** | **UNVERIFIED** | MEDIUM | Test at 120 Hz and under frame spikes (§51) |
+| Input latency | **NOT MEASURED** | **UNVERIFIED** | MEDIUM | Measure mouse→render path (§52) |
+
+## Stage 4 — Vertical slice
+
+| Domain | Evidence | Verdict | Severity | Next action |
+|---|---|---|---|---|
+| Scoring | score 0 → 230 during rally | PASS | — | — |
+| Lives | exactly one life per loss event | PASS | — | — |
+| Multiball life invariant | primary loss promotes a survivor | PASS | — | — |
+| Board layouts | 12 ASCII boards; level 1 = 50 bricks, in bounds | PASS | — | — |
+| Board completion | level 1→2, 32-brick board built, bonus applied once | PASS | — | — |
+| Audio | players constructed, streams load | PASS | — | Playback not audible-verified |
+| Explosive chain | isolated 3-brick cluster fully consumed | PASS | — | — |
+
+## Stage 6 — Power-ups
+
+| Domain | Evidence | Verdict | Severity | Next action |
+|---|---|---|---|---|
+| Capsule collectable | has collision shape + drawable | PASS | — | — |
+| Paddle resize | `paddle_width` resizes shape 60 → 100 | PASS | — | — |
+| Multiball | spawns real `Ball` instances at sane speed | PASS | — | — |
+| Speed modifiers | multiplier separated from speed ramp | PASS | — | Expiry restore not yet asserted |
+| REVEAL_BRICKS | **NOT IMPLEMENTED** | **N/A** | LOW | Excluded from the drop pool rather than shipped doing something unrelated |
+
+## Stage 12 — macOS packaging
+
+| Domain | Evidence | Verdict | Severity | Next action |
+|---|---|---|---|---|
+| Export templates | absent for 4.7.2 | **BLOCKED** | LOW | Deferred — packaging ranks below game feel (§2) |
 
 ---
 
-## Stage 13 — Full-Game Gauntlet
+## Harness falsifiability
 
-| Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
-|--------|-----------|----------|--------|---------|----------|-------------|
-| Pause Integrity | scripts/game.gd | ProcessMode Always vs Pausable implemented | Autonomous Agent | PASS | — | None |
+Verified by deliberate sabotage (drawable removed, `take_damage` neutered):
+7 checks failed, exit 1, reproducing D-003 and D-004. See `docs/DEFECTS.md`.
+
+## Honest summary
+
+The game **compiles, runs and plays**. It is **not** verified to the standard
+the Definition of Done requires. The unverified rows above are real gaps, not
+formalities — they are listed so no future session mistakes "the harness is
+green" for "the game is done."

@@ -44,6 +44,8 @@ func _ready():
 	_test_paddle_resize_affects_collision()
 	await _test_powerup_is_collectable()
 	await _test_multiball_spawns_real_balls()
+	await _test_explosive_chain()
+	await _test_board_clear_advances_level()
 
 	_report()
 
@@ -251,6 +253,70 @@ func _test_multiball_spawns_real_balls():
 		if b.velocity.length() > b.max_speed * 1.6:
 			fast = "%.0f px/s" % b.velocity.length()
 	_check("extra balls move at sane speed", fast == "", fast)
+
+# ------------------------------------------------------- explosions & levels
+
+func _test_explosive_chain():
+	print("[explosions]  (D-018)")
+	# Build an isolated cluster: one explosive flanked by two standards, far
+	# from the live board so the real ball cannot interfere.
+	var BrickCls = load("res://scripts/brick.gd")
+	var origin := Vector2(80, 420)
+	var made := []
+	for i in range(3):
+		var b = BrickCls.new()
+		b.position = origin + Vector2(i * 40.0, 0)
+		game.bricks_container.add_child(b)
+		b.setup("explosive" if i == 1 else "standard", 1, 10, Color.RED)
+		b.destroyed.connect(game._on_brick_destroyed)
+		made.append(b)
+	game.bricks_remaining += 3
+	await get_tree().physics_frame
+
+	# Destroying the middle explosive should take its neighbours with it.
+	made[1].take_damage(1)
+	await _run_frames(4)
+
+	var survivors := 0
+	for b in made:
+		if is_instance_valid(b) and not b.is_destroyed:
+			survivors += 1
+	_check("explosive brick damages its neighbours", survivors == 0,
+		"%d of 3 cluster bricks survived the blast" % survivors)
+
+func _test_board_clear_advances_level():
+	print("[board clear]  (D-017)")
+	var level_before: int = game.current_level
+	var score_before: int = game.score
+
+	# Clear whatever is left of the live board.
+	var guard := 0
+	while game.bricks_remaining > 0 and guard < 400:
+		guard += 1
+		var live := _live_bricks()
+		if live.is_empty():
+			break
+		for b in live:
+			if is_instance_valid(b) and not b.is_destroyed and not b.is_indestructible():
+				b.take_damage(1)
+		await get_tree().physics_frame
+
+	_check("board reports itself complete", game.is_board_complete_flag,
+		"bricks_remaining=%d" % game.bricks_remaining)
+	_check("board-clear bonus awarded once",
+		game.score >= score_before + game.BOARD_CLEAR_BONUS,
+		"score %d -> %d (bonus %d)" % [score_before, game.score, game.BOARD_CLEAR_BONUS])
+
+	# Wait out BOARD_TRANSITION_DELAY plus margin.
+	await _run_frames(180)
+
+	_check("level advanced", game.current_level == level_before + 1,
+		"level %d -> %d" % [level_before, game.current_level])
+	_check("next board was built", _live_bricks().size() > 0,
+		"%d bricks on the new board" % _live_bricks().size())
+	_check("board-complete flag cleared for the new board",
+		not game.is_board_complete_flag)
+	_check("ball re-parked ready to launch", not game.ball.is_active)
 
 # -------------------------------------------------------------------- report
 
