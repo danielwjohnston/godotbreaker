@@ -26,8 +26,8 @@ Track verification status of major game subsystems across development stages.
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| DX-Ball Reference | docs/DXBALL_REFERENCE.md | (pending) | TBD | PENDING | — | Begin video/documentation review |
-| Nostalgia Model | docs/NOSTALGIA_MODEL.md | (pending) | TBD | PENDING | — | Hypothesize critical/important variables |
+| DX-Ball Reference | docs/DXBALL_REFERENCE.md (646 lines) | 13 mechanics documented; OBSERVED/CORROBORATED/REPORTED/UNCERTAIN classifications | Claude | PASS | — | Proceed to Stage 2 |
+| Nostalgia Model | docs/NOSTALGIA_MODEL.md (ranked) | 13 hypotheses ranked (5 CRITICAL → 5 INCIDENTAL); dev roadmap | Claude | PASS | — | Behavioral Specification next |
 
 ---
 
