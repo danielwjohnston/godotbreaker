@@ -109,9 +109,22 @@ func _multiball():
 		_spawn_extra_ball(direction)
 
 func _reveal_bricks():
-	"""Reveal hidden bricks."""
-	# For now, just notify; full implementation in Stage 4+
-	print("Reveal bricks activated - implementation pending")
+	"""Spawn bonus bricks at random locations."""
+	# Spawn 3 bonus standard bricks at random locations
+	var brick_script = game.BrickScript
+	var spacing = 60.0
+	var start_x = 80.0
+	var start_y = 150.0
+
+	for i in range(3):
+		var x = start_x + randi() % 3 * spacing
+		var y = start_y + randi() % 2 * spacing
+		var brick = brick_script.new()
+		brick.position = Vector2(x, y)
+		brick.setup("standard")
+		brick.destroyed.connect(func(b): game._on_brick_destroyed(b))
+		game.bricks_container.add_child(brick)
+		game.bricks_remaining += 1
 
 func _spawn_extra_ball(direction: Vector2):
 	"""Spawn a new ball at paddle position."""
