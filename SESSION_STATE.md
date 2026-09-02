@@ -2,14 +2,14 @@
 
 ## Current Objective
 
-**Stage 3 (Prototype Zero) IN PROGRESS**
+**Stage 4 (Vertical Slice) STARTING**
 
-Core systems implemented: paddle (mouse control), ball (deterministic physics), bricks.
-Testing golden physics scenarios for CRITICAL #1 & #2 (control responsiveness, physics determinism).
+Prototype Zero foundation complete (paddle, ball, bricks, game loop).
+Now implementing full gameplay vertical slice: power-ups, audio, board completion, one polished board.
 
 ## Current Stage
 
-**Stage 3 — Prototype Zero** (IMPLEMENTATION PHASE)
+**Stage 4 — Core Vertical Slice** (STARTING)
 
 ## Last Known Good Commit
 
