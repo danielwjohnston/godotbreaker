@@ -2,13 +2,14 @@
 
 ## Current Objective
 
-**Stage 1 (Reference Research) COMPLETE. Stage 2 (Behavioral Specification) starting now.**
+**Stage 3 (Prototype Zero) IN PROGRESS**
 
-Research phase delivered: core gameplay mechanics documented, nostalgia vectors ranked.
+Core systems implemented: paddle (mouse control), ball (deterministic physics), bricks.
+Testing golden physics scenarios for CRITICAL #1 & #2 (control responsiveness, physics determinism).
 
 ## Current Stage
 
-**Stage 2 — Behavioral Specification** (STARTING)
+**Stage 3 — Prototype Zero** (IMPLEMENTATION PHASE)
 
 ## Last Known Good Commit
 
