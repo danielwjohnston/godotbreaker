@@ -11,6 +11,9 @@ var life_lost_player: AudioStreamPlayer
 var explosion_player: AudioStreamPlayer
 var board_complete_player: AudioStreamPlayer
 var game_over_player: AudioStreamPlayer
+var gunfire_player: AudioStreamPlayer
+var zap_player: AudioStreamPlayer
+var paddle_explode_player: AudioStreamPlayer
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -26,6 +29,9 @@ func _ready():
 	powerup_collect_player = _create_player("res://audio/powerup_collect.wav")
 	life_lost_player = _create_player("res://audio/life_lost.wav")
 	explosion_player = _create_player("res://audio/explosion.wav")
+	gunfire_player = _create_player("res://audio/gunfire.wav")
+	zap_player = _create_player("res://audio/zap.wav")
+	paddle_explode_player = _create_player("res://audio/paddle_explode.wav")
 
 func _create_player(path: String) -> AudioStreamPlayer:
 	var player = AudioStreamPlayer.new()
@@ -61,6 +67,15 @@ func play_board_complete():
 
 func play_game_over():
 	if game_over_player: game_over_player.play()
+
+func play_gunfire():
+	if gunfire_player: gunfire_player.play()
+
+func play_zap():
+	if zap_player: zap_player.play()
+
+func play_paddle_explode():
+	if paddle_explode_player: paddle_explode_player.play()
 
 func play_explosion():
 	if explosion_player: explosion_player.play()

@@ -25,6 +25,7 @@ var _fire_cooldown: float = 0.0
 var _gun_marks: Array = []
 
 signal bullet_fired(bullet)
+signal fired
 
 func _ready():
 	add_to_group("paddle")
@@ -116,6 +117,7 @@ func _fire() -> void:
 		# mid-flush.
 		parent.call_deferred("add_child", b)
 		bullet_fired.emit(b)
+	fired.emit()
 
 func _physics_process(delta):
 	position.x = clampf(target_x, min_x(), max_x())

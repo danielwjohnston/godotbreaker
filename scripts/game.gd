@@ -99,6 +99,7 @@ func _ready():
 	powerup_manager = PowerUpManagerScript.new()
 	add_child(powerup_manager)
 	powerup_manager.setup(paddle, ball, self)
+	paddle.fired.connect(func(): audio_manager.play_gunfire())
 	powerup_manager.powerup_activated.connect(_on_powerup_activated)
 	powerup_manager.powerup_expired.connect(_on_powerup_expired)
 
@@ -265,6 +266,7 @@ func kill_paddle():
 		return
 	ball.is_active = false
 	ball.is_parked = false
+	audio_manager.play_paddle_explode()
 	shake_screen(8.0)
 	await lose_life()
 
@@ -294,7 +296,7 @@ func zap_bricks():
 			brick.destroy()
 			zapped += 1
 	if zapped > 0:
-		audio_manager.play_explosion()
+		audio_manager.play_zap()
 		shake_screen(5.0)
 
 func set_off_exploding():

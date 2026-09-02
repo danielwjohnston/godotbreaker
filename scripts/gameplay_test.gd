@@ -423,6 +423,14 @@ func _test_timed_powerup_effects():
 
 func _test_board_powerups():
 	print("[powerups: instant board effects]")
+	# Rebuild a full board first. This previously ran on whatever the rally left
+	# behind, so the board effects could empty it -- which silently SKIPPED the
+	# falling-bricks assertion and left is_board_complete_flag set, breaking the
+	# later board-clear test. Tests must not depend on leftover state, and an
+	# assertion must never quietly disappear.
+	game.build_board()
+	game.reset_ball()
+	await get_tree().physics_frame
 	var before: int = game.bricks_remaining
 	game.zap_bricks()
 	await get_tree().physics_frame
@@ -441,8 +449,11 @@ func _test_board_powerups():
 		"%d -> %d" % [pre_boom, game.bricks_remaining])
 	_check("no explosive bricks remain after set-off", _count_explosive() == 0)
 
-	var sample = _live_bricks()[0] if not _live_bricks().is_empty() else null
-	if sample:
+	var live := _live_bricks()
+	_check("board still has bricks to test Falling Bricks with", not live.is_empty(),
+		"%d live" % live.size())
+	if not live.is_empty():
+		var sample = live[0]
 		var y0: float = sample.position.y
 		game.set_falling_bricks(true)
 		await _run_frames(30)
