@@ -19,7 +19,9 @@ const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
 
 const STARTING_LIVES := 3
 const BOARD_CLEAR_BONUS := 1000
-const POWERUP_DROP_CHANCE := 0.24
+## Tunable rather than const: difficulty tuning wants to move this, and tests
+## need to isolate ball/brick collision from power-up chaos.
+var powerup_drop_chance: float = 0.24
 const EXPLOSION_RADIUS := 46.0
 const BOARD_TRANSITION_DELAY := 1.6
 
@@ -141,7 +143,11 @@ func _input(event: InputEvent):
 		if is_game_over:
 			get_tree().reload_current_scene()
 		elif ball.is_parked:
+			# Also the Grab Paddle release: README says the left button releases
+			# the ball from the paddle when in grab mode.
 			launch_ball()
+		elif paddle.guns_active:
+			paddle.try_fire()
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -365,7 +371,7 @@ func _on_brick_destroyed(brick):
 		_explosion_queue.append(brick.position)
 		audio_manager.play_explosion()
 
-	if rng.randf() < POWERUP_DROP_CHANCE:
+	if rng.randf() < powerup_drop_chance:
 		_drop_powerup(brick.position)
 
 	_resolve_explosions()

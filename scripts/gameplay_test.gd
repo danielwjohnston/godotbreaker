@@ -239,6 +239,12 @@ func _run_frames(n: int):
 
 func _test_rally_destroys_bricks():
 	print("[rally]  (this is the check that catches non-colliding bricks)")
+	# Isolate the variable under test. With hazards in the drop pool the
+	# autopilot catches Kill Paddle / Super Shrink indiscriminately and wrecks
+	# the rally, which has nothing to do with whether ball<->brick collision
+	# works. Power-up behaviour has its own dedicated tests.
+	var saved_drop: float = game.powerup_drop_chance
+	game.powerup_drop_chance = 0.0
 	var before: int = game.bricks_remaining
 	game.launch_ball()
 	_check("ball became active on launch", game.ball.is_active)
@@ -253,6 +259,7 @@ func _test_rally_destroys_bricks():
 		before - after >= 12,
 		"destroyed %d of %d over 1800 physics frames (30s)" % [before - after, before])
 	_check("score increased", game.score > 0, "score=%d" % game.score)
+	game.powerup_drop_chance = saved_drop
 
 func _test_continuous_invariants():
 	print("[invariants]")
@@ -313,6 +320,11 @@ func _test_powerup_is_collectable():
 
 func _test_multiball_spawns_real_balls():
 	print("[multiball]")
+	# Place the ball mid-field first. Earlier tests leave it wherever they
+	# finished; starting from below the loss threshold means it is lost on the
+	# first frame and the split has nothing to split.
+	game.ball.position = Vector2(320, 300)
+	game.ball.is_parked = false
 	game.ball.is_active = true
 	game.ball.velocity = Vector2(0, -210)
 	var before: int = game.powerup_manager.active_ball_count()
@@ -363,11 +375,17 @@ func _test_powerup_catalogue():
 		"missing: %s" % str(missing))
 	_check("all 18 are droppable", game.DROPPABLE_POWERUPS.size() == 18,
 		"%d in pool" % game.DROPPABLE_POWERUPS.size())
-	var harmful := 0
+	# README: "Catch blue bonuses for good options, red ones for bad options,
+	# and grey ones for mixed blessings." Three categories, all populated.
+	var kinds := {PU.Kind.GOOD: 0, PU.Kind.BAD: 0, PU.Kind.MIXED: 0}
 	for name in PU.Type.keys():
-		if PU.is_harmful(PU.Type[name]):
-			harmful += 1
-	_check("hazards are represented", harmful >= 3, "%d harmful" % harmful)
+		kinds[PU.kind_for(PU.Type[name])] += 1
+	_check("capsules use the three reference categories",
+		kinds[PU.Kind.GOOD] > 0 and kinds[PU.Kind.BAD] > 0 and kinds[PU.Kind.MIXED] > 0,
+		"good=%d bad=%d mixed=%d" % [kinds[PU.Kind.GOOD], kinds[PU.Kind.BAD], kinds[PU.Kind.MIXED]])
+	_check("each category has a distinct colour",
+		PU.color_for(PU.Type.EXPAND_PADDLE) != PU.color_for(PU.Type.KILL_PADDLE) \
+			and PU.color_for(PU.Type.KILL_PADDLE) != PU.color_for(PU.Type.FAST_BALL))
 
 func _test_timed_powerup_effects():
 	print("[powerups: timed + conflicts]")
@@ -408,9 +426,21 @@ func _test_timed_powerup_effects():
 
 	pm.activate_powerup(PU.Type.SHOOTING_PADDLE)
 	_check("shooting paddle arms guns", game.paddle.guns_active)
-	await _run_frames(45)
-	_check("shooting paddle actually fires", _count_group("bullet") > 0,
-		"%d bullets in flight" % _count_group("bullet"))
+
+	# README: guns are CLICK-triggered, not automatic. Un-park the ball so the
+	# click fires rather than serving -- but leave it INACTIVE, otherwise it
+	# falls out of play, costs a life, and clear_all() disarms the guns (which
+	# made "no auto-fire" pass for entirely the wrong reason).
+	game.ball.is_parked = false
+	game.ball.is_active = false
+	await _run_frames(30)
+	_check("guns still armed before the click", game.paddle.guns_active)
+	_check("guns do NOT auto-fire", _count_group("bullet") == 0,
+		"%d bullets appeared unprompted" % _count_group("bullet"))
+	_click_left(game.paddle.position.x)
+	await _run_frames(3)
+	_check("left click fires the guns", _count_group("bullet") > 0,
+		"%d bullets" % _count_group("bullet"))
 
 	pm.clear_all()
 	await get_tree().physics_frame

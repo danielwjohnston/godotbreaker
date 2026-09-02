@@ -12,7 +12,7 @@ const PADDLE_HEIGHT := 10.0
 const PLAYFIELD_WIDTH := 640.0
 const PADDLE_COLOR := Color(0.85, 0.88, 0.95)
 const GUN_COLOR := Color(1.0, 0.72, 0.3)
-const FIRE_INTERVAL := 0.42
+const FIRE_COOLDOWN := 0.14
 const BulletScript = preload("res://scripts/bullet.gd")
 
 var paddle_width: float = DEFAULT_WIDTH: set = _set_paddle_width
@@ -106,6 +106,19 @@ func _position_gun_marks() -> void:
 	_gun_marks[0].position = Vector2(-paddle_width / 2.0 + inset - 2.0, -PADDLE_HEIGHT / 2.0 - 5.0)
 	_gun_marks[1].position = Vector2(paddle_width / 2.0 - inset - 2.0, -PADDLE_HEIGHT / 2.0 - 5.0)
 
+func try_fire() -> bool:
+	"""Player-triggered shot.
+
+	README: "When the 'shooting paddle' bonus is caught, click the left mouse
+	button to fire bullets at the bricks." This was previously auto-firing on a
+	timer, which is not the reference behaviour.
+	"""
+	if not guns_active or _fire_cooldown > 0.0:
+		return false
+	_fire_cooldown = FIRE_COOLDOWN
+	_fire()
+	return true
+
 func _fire() -> void:
 	var parent := get_parent()
 	if parent == null:
@@ -124,10 +137,8 @@ func _physics_process(delta):
 
 	if guns_active:
 		_position_gun_marks()
+	if _fire_cooldown > 0.0:
 		_fire_cooldown -= delta
-		if _fire_cooldown <= 0.0:
-			_fire_cooldown = FIRE_INTERVAL
-			_fire()
 
 func get_impact_zone(ball_x: float) -> float:
 	"""Where the ball struck the paddle: 0.0 = left edge, 1.0 = right edge."""

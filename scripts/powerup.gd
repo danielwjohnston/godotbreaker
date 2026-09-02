@@ -22,33 +22,39 @@ const CAPSULE_SIZE := Vector2(28, 14)
 const FALL_SPEED := 130.0
 const DESPAWN_Y := 500.0  # just past the 480px playfield floor
 
-const GOOD := Color(0.36, 0.68, 1.0)
-const BALLMOD := Color(0.45, 0.88, 0.62)
-const BOARDMOD := Color(0.80, 0.55, 1.0)
-const BONUS := Color(1.0, 0.84, 0.28)
-const HAZARD := Color(0.95, 0.30, 0.32)
+## The original signalled a capsule's nature by colour, per its README:
+##   "Catch blue bonuses for good options, red ones for bad options, and
+##    grey ones for mixed blessings."
+## Three categories, not an arbitrary palette. Our colours, their semantics.
+enum Kind { GOOD, BAD, MIXED }
 
-## label, colour, harmful
+const GOOD := Color(0.30, 0.62, 1.00)   # blue  - good option
+const BAD := Color(0.95, 0.27, 0.29)    # red   - bad option
+const MIXED := Color(0.62, 0.64, 0.68)  # grey  - mixed blessing
+
+## label, kind
 const SPECS := {
-	Type.EXPAND_PADDLE:      ["WIDE", GOOD, false],
-	Type.SHRINK_PADDLE:      ["NARROW", HAZARD, true],
-	Type.SUPER_SHRINK:       ["TINY", HAZARD, true],
-	Type.GRAB_PADDLE:        ["GRAB", GOOD, false],
-	Type.SHOOTING_PADDLE:    ["GUNS", GOOD, false],
-	Type.KILL_PADDLE:        ["SKULL", HAZARD, true],
-	Type.SPLIT_BALL:         ["SPLIT", BALLMOD, false],
-	Type.SHRINK_BALL:        ["SMALL", HAZARD, true],
-	Type.FAST_BALL:          ["FAST", HAZARD, true],
-	Type.SLOW_BALL:          ["SLOW", BALLMOD, false],
-	Type.FIREBALL:           ["FIRE", BALLMOD, false],
-	Type.THRU_BRICK:         ["THRU", BALLMOD, false],
-	Type.SET_OFF_EXPLODING:  ["BOOM", BOARDMOD, false],
-	Type.LEVEL_WARP:         ["WARP", BOARDMOD, false],
-	Type.ZAP_BRICKS:         ["ZAP", BOARDMOD, false],
-	Type.MULTIPLY_EXPLODING: ["MULTI", BOARDMOD, false],
-	Type.FALLING_BRICKS:     ["DROP", HAZARD, true],
-	Type.EXTRA_LIFE:         ["1UP", BONUS, false],
+	Type.EXPAND_PADDLE:      ["WIDE", Kind.GOOD],
+	Type.SHRINK_PADDLE:      ["NARROW", Kind.BAD],
+	Type.SUPER_SHRINK:       ["TINY", Kind.BAD],
+	Type.GRAB_PADDLE:        ["GRAB", Kind.GOOD],
+	Type.SHOOTING_PADDLE:    ["GUNS", Kind.GOOD],
+	Type.KILL_PADDLE:        ["SKULL", Kind.BAD],
+	Type.SPLIT_BALL:         ["SPLIT", Kind.GOOD],
+	Type.SHRINK_BALL:        ["SMALL", Kind.MIXED],
+	Type.FAST_BALL:          ["FAST", Kind.MIXED],
+	Type.SLOW_BALL:          ["SLOW", Kind.GOOD],
+	Type.FIREBALL:           ["FIRE", Kind.GOOD],
+	Type.THRU_BRICK:         ["THRU", Kind.GOOD],
+	Type.SET_OFF_EXPLODING:  ["BOOM", Kind.GOOD],
+	Type.LEVEL_WARP:         ["WARP", Kind.GOOD],
+	Type.ZAP_BRICKS:         ["ZAP", Kind.GOOD],
+	Type.MULTIPLY_EXPLODING: ["MULTI", Kind.MIXED],
+	Type.FALLING_BRICKS:     ["DROP", Kind.BAD],
+	Type.EXTRA_LIFE:         ["1UP", Kind.GOOD],
 }
+
+const KIND_COLORS := { Kind.GOOD: GOOD, Kind.BAD: BAD, Kind.MIXED: MIXED }
 
 var powerup_type: int = Type.EXPAND_PADDLE
 var is_falling: bool = true
@@ -59,13 +65,16 @@ var _label: Label
 signal collected(type: int)
 
 static func label_for(t: int) -> String:
-	return SPECS.get(t, ["?", Color.WHITE, false])[0]
+	return SPECS.get(t, ["?", Kind.MIXED])[0]
+
+static func kind_for(t: int) -> int:
+	return SPECS.get(t, ["?", Kind.MIXED])[1]
 
 static func color_for(t: int) -> Color:
-	return SPECS.get(t, ["?", Color.WHITE, false])[1]
+	return KIND_COLORS.get(kind_for(t), Color.WHITE)
 
 static func is_harmful(t: int) -> bool:
-	return SPECS.get(t, ["?", Color.WHITE, false])[2]
+	return kind_for(t) == Kind.BAD
 
 func _ready():
 	add_to_group("powerup")
