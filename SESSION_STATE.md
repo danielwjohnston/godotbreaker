@@ -13,7 +13,7 @@ Game is now playable end-to-end. Remaining: polish, additional boards, final ref
 
 ## Last Known Good Commit
 
-`b2d67db` — feat(stage2): create behavioral specification (all stages 0-2 complete)
+`f52eb38` — doc(stage4): document phase 2 completion (vertical slice ready)
 
 ## Branch
 
