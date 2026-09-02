@@ -6,6 +6,7 @@ var unlocked_levels: int = 1
 var level_stats: Dictionary = {}
 var campaign_high_score: int = 0
 var board_generator: BoardGenerator
+var persistence: CampaignPersistence
 
 signal level_changed(level: int)
 signal level_complete(level: int)
@@ -13,13 +14,22 @@ signal level_complete(level: int)
 func _ready():
 	board_generator = BoardGenerator.new()
 	add_child(board_generator)
+
+	persistence = CampaignPersistence.new()
+	add_child(persistence)
+
 	_load_campaign_state()
 
 func _load_campaign_state():
 	"""Load campaign progress from save file."""
-	# TODO: Implement save/load system
-	# For now, start at level 1 with 1 level unlocked
-	pass
+	if persistence and persistence.has_save():
+		persistence.load_campaign(self)
+	else:
+		# Start new campaign
+		current_level = 1
+		unlocked_levels = 1
+		level_stats = {}
+		campaign_high_score = 0
 
 func start_level(level: int):
 	"""Start a campaign level."""
@@ -44,6 +54,10 @@ func complete_level(score: int):
 	# Unlock next level
 	if current_level >= unlocked_levels and unlocked_levels < 12:
 		unlocked_levels = current_level + 1
+
+	# Auto-save progress
+	if persistence:
+		persistence.save_campaign(self)
 
 	level_complete.emit(current_level)
 
