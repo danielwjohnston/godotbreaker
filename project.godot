@@ -1,0 +1,15 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+
+config_version=5
+
+[application]
+
+config/name="DX-Ball Godot"
+config/version="0.1.0-dev"
+config/description="An original arcade brick-breaker inspired by DX-Ball"
+
+[physics]
+
+2d/physics_engine="GodotPhysics2D"

@@ -14,11 +14,11 @@ Track verification status of major game subsystems across development stages.
 
 | Domain | Candidate | Evidence | Critic | Verdict | Severity | Next Action |
 |--------|-----------|----------|--------|---------|----------|-------------|
-| macOS Environment | Apple Silicon M3 Pro, 26.6.2 | `uname -a`, `sw_vers`, sysctl | Claude | PASS | — | Proceed to Godot install |
+| macOS Environment | Apple Silicon, 26.6.2 | `uname -a`, `sw_vers`, sysctl | Claude | PASS | — | Proceed to Stage 1 |
 | Git Setup | 2.50.1 (Apple Git) | `git --version`, repo initialized | Claude | PASS | — | Configure remote if applicable |
 | Development Tools | Python 3.9.6, Node v26.8, npm 11.19 | Version checks | Claude | PASS | — | Verify during Stage 1 if needed |
-| **Godot 4.x** | **NOT INSTALLED** | Not found in PATH, /Applications, Homebrew | Claude | **FAIL** | **BLOCKER** | **Install Godot 4.x ARM64 native macOS** |
-| Project Structure | docs/, scenes/, scripts/, assets/, etc. | Directory listing | Claude | PASS | — | Proceed to Stage 1 |
+| **Godot 4.7.2** | **v4.7.2.stable (Homebrew)** | Installed, CLI verified, project created, headless tested | Claude | **PASS** | — | Proceed to Stage 1 |
+| Project Structure | docs/, scenes/, scripts/, assets/, .godot/ | Directory listing + project.godot | Claude | PASS | — | Proceed to Stage 1 |
 
 ---
 
