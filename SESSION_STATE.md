@@ -2,18 +2,18 @@
 
 ## Current Objective
 
-**Stage 4 (Vertical Slice) PHASE 3 COMPLETE**
+**Stage 5 (Campaign) COMPLETE**
 
-Full-featured arcade game with all systems implemented: physics, power-ups, board progression, visual effects, game over screen.
-All power-ups (7/7) now functional. Ready for extended gameplay testing and Stage 5 (Campaign).
+Full-featured arcade game with 12-level campaign progression: physics, power-ups, board generation, visual effects, game over screen, level select UI, campaign stats.
+Campaign structure supports EASY (1-3), MEDIUM (4-6), HARD (7-9), EXTREME (10-12) difficulty tiers. Ready for Stage 6 (Polish/Content) or extended testing.
 
 ## Current Stage
 
-**Stage 4 — Core Vertical Slice** (COMPLETE) → **Stage 5 — Campaign** (READY TO START)
+**Stage 5 — Campaign Structure** (COMPLETE) → **Stage 6 — Polish & Content** (READY)
 
 ## Last Known Good Commit
 
-`b7734f3` — feat(powerups): implement reveal_bricks power-up (Stage 4 Phase 3 complete)
+`cc39920` — feat(stage5): add campaign UI systems (Stage 5 complete)
 
 ## Branch
 
