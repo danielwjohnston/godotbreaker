@@ -21,7 +21,7 @@ const STARTING_LIVES := 3
 const BOARD_CLEAR_BONUS := 1000
 ## Tunable rather than const: difficulty tuning wants to move this, and tests
 ## need to isolate ball/brick collision from power-up chaos.
-var powerup_drop_chance: float = 0.24
+var powerup_drop_chance: float = 0.15
 const EXPLOSION_RADIUS := 46.0
 const BOARD_TRANSITION_DELAY := 1.6
 

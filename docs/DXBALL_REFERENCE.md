@@ -302,3 +302,37 @@ Remaining unknowns that won't block implementation:
 2. Transition to **Stage 2: Behavioral Specification** — convert observations to executable specification
 3. Create `docs/GAME_SPEC.md` with observable behaviors
 4. Begin **Stage 3: Prototype Zero** — implement paddle + ball + one test board
+
+
+---
+
+# Addendum — 2026-09-02: tuning claims and their provenance
+
+A third-party "clean-room behavioral analysis" was supplied. Its own tooling
+read `dxball_decompiled.c`, so it is **not** clean-room, and it labels every
+figure uniformly as an observed fact. Recorded here with real confidence levels
+instead. Nothing below is adopted as OBSERVED without independent evidence.
+
+| Claim | Confidence | Basis / note |
+|---|---|---|
+| 640x480 resolution | **CORROBORATED** | PCX assets are 640x480; README states DirectX 640x480 |
+| 60 fps target | **CORROBORATED** | README: "60 frames per second animation", and the video-card notes assume a 60Hz refresh |
+| Blue = good, red = bad, grey = mixed | **OBSERVED** | Author's README, verbatim |
+| Left click fires the shooting paddle | **OBSERVED** | Author's README, verbatim |
+| Left click releases the ball in grab mode | **OBSERVED** | Author's README, verbatim |
+| Losing all balls costs one paddle (life) | **OBSERVED** | Author's README, verbatim |
+| Boards are external data (~50) | **REPORTED** | `DEFAULT.BDS` is 20,000 bytes and a board editor is referenced; the count is inferred, not measured |
+| Paddle ~64px wide, ~16px tall | **UNCERTAIN** | Unsourced. Height looks too thick against screenshots |
+| Max paddle 160px | **REJECTED** | 160 is the width of `bigbolt_sprite_160x480.png` — a sprite-sheet dimension misread as a paddle width |
+| Ball 3-4 px/frame initial, 5-6 standard, 8-10 fast | **UNCERTAIN** | Unsourced. Plausible, and cheap to verify by frame-counting a gameplay video |
+| Fast Ball decays back toward standard speed | **UNCERTAIN** | Contradicts the usual monotonic ramp; no evidence offered |
+| Drop rate 10-15% per brick | **UNCERTAIN** | Unsourced — but our own 24% measurably degraded play, so the direction is independently supported |
+| Power-ups have no timers; persist until death / level clear / override | **UNCERTAIN** | Architecturally significant. We already clear on death and board change; removing timers would be a real simplification, but no evidence is offered |
+| Paddle has 5 discrete hit zones | **UNCERTAIN** | We use a continuous mapping. Discrete zones give repeatable angles and would change feel |
+| +100 points for catching any capsule | **UNCERTAIN** | Not implemented |
+| Score scales with ball speed | **UNCERTAIN** | Not implemented |
+
+**Cheapest way to settle the UNCERTAIN rows:** frame-count a gameplay recording.
+Ball crossing the 480px field in N frames gives px/frame directly, and capsule
+drops per bricks broken gives the drop rate. That is direct observation (§42) and
+needs nobody to read decompiled source.
