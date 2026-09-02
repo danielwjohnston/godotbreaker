@@ -105,7 +105,7 @@ func _on_area_entered(area):
 		_handle_brick_collision(area)
 		brick_hit.emit(area.position)
 
-func _handle_brick_collision(brick: Brick):
+func _handle_brick_collision(brick):
 	"""Bounce off brick and increment speed."""
 	# Determine impact side
 	var relative_pos = (position - brick.position).normalized()

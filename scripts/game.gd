@@ -1,6 +1,9 @@
 extends Node
 class_name Game
 
+# Preload scripts
+var BrickScript = preload("res://scripts/brick.gd")
+
 # Game state
 var score: int = 0
 var lives: int = 3
@@ -8,9 +11,9 @@ var bricks_remaining: int = 0
 var is_game_over: bool = false
 
 # References
-@onready var paddle: Paddle = %Paddle
-@onready var ball: Ball = %Ball
-@onready var bricks_container: Node2D = %Bricks
+@onready var paddle = %Paddle
+@onready var ball = %Ball
+@onready var bricks_container = %Bricks
 
 signal score_changed(new_score: int)
 signal lives_changed(new_lives: int)
@@ -60,9 +63,9 @@ func _create_test_board():
 			)
 			bricks_remaining += 1
 
-func _create_brick(x: float, y: float, type: String) -> Brick:
+func _create_brick(x: float, y: float, type: String):
 	"""Create a single brick."""
-	var brick = Brick.new()
+	var brick = BrickScript.new()
 	brick.position = Vector2(x, y)
 	brick.setup(type)
 	brick.destroyed.connect(_on_brick_destroyed)
@@ -96,7 +99,7 @@ func _on_paddle_hit(_paddle_x: float):
 	"""Handle paddle hit (audio would play here)."""
 	pass
 
-func _on_brick_destroyed(brick: Brick):
+func _on_brick_destroyed(brick):
 	"""Handle brick destruction."""
 	score += brick.points
 	score_changed.emit(score)
