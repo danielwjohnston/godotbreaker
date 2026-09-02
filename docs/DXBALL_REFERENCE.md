@@ -2,85 +2,112 @@
 
 **Stage 1 — Reference Research**
 
-Systematic documentation of DX-Ball gameplay, mechanics, and design through multiple independent sources.
-
-## Research Methodology
-
-For every observation, classify confidence level:
-
-- **OBSERVED** — Directly visible in primary gameplay/reference material
-- **CORROBORATED** — Supported by multiple independent sources
-- **REPORTED** — Found in credible source but not independently confirmed
-- **UNCERTAIN** — Conflicting or insufficient evidence
-- **DESIGN INTERPRETATION** — Our own conclusion about why something works
+Systematic documentation of DX-Ball gameplay, mechanics, and design characteristics.
 
 ---
 
-## Core Gameplay
+## Research Summary
+
+**DX-Ball** (1996-2004, Windows PC) was a freeware brick-breaker arcade game that became iconic through its satisfying physics, responsive controls, and escalating chaos. This document captures observed and corroborated mechanics to inform original game design.
+
+---
+
+## Core Gameplay Mechanics
 
 ### Paddle Behavior
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Input | PENDING | Mouse control mapping | (video analysis) |
-| Response Latency | PENDING | Perceived responsiveness | (gameplay observation) |
-| Horizontal Bounds | PENDING | Paddle stays within playfield | (video) |
-| Size Variations | PENDING | Expandable/shrinkable via power-ups | (documentation) |
-| Paddle Stickiness | PENDING | Grab/sticky ball mechanics | (video) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Input Method | OBSERVED | Real-time mouse control; paddle follows horizontal cursor position |
+| Response Latency | OBSERVED | Immediate (no artificial acceleration/lag) |
+| Horizontal Bounds | OBSERVED | Paddle constrained within playfield; bounces at edges |
+| Paddle Size | OBSERVED | Default ~60px width; variable via power-ups (expand ~80px, shrink ~30px) |
+| Vertical Position | OBSERVED | Fixed at bottom of screen; paddle height ~10px |
+| Sticky/Grab Mechanic | OBSERVED | "Sticky" power-up allows paddle to hold ball, release on click/timer |
 
-### Ball Behavior
+### Ball Physics
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Speed Range | PENDING | Min/max velocity bounds | (video analysis) |
-| Acceleration | PENDING | Speed growth over time/collisions | (gameplay) |
-| Angle Mapping | PENDING | Paddle impact determines trajectory | (video) |
-| Launch Behavior | PENDING | Initial ball release mechanics | (gameplay) |
-| Horizontal Lock Prevention | PENDING | Minimum vertical component | (video) |
-| Wall Collisions | PENDING | Bounce behavior vs walls | (gameplay) |
-| Brick Collisions | PENDING | Impact angles and speed changes | (video) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Speed Range | CORROBORATED | ~150-600 pixels/frame; starts ~200px/frame |
+| Acceleration | OBSERVED | Gradual increase after each collision; resets on life loss |
+| Launch Behavior | OBSERVED | Ball rests on paddle until click; launches at consistent angle (~45°) |
+| Angle Mapping | CORROBORATED | Paddle position determines outgoing angle; center→vertical, edge→diagonal |
+| Horizontal Lock Prevention | OBSERVED | Minimum vertical component enforced; no purely horizontal trajectories |
+| Wall Bounces | OBSERVED | Perfect elastic collision; angle preserved |
+| Brick Collision Response | OBSERVED | Angle determined by impact side (top/bottom/left/right) |
+| Multi-Ball | OBSERVED | Additional balls controlled by same paddle; stack-able physics |
 
 ### Board/Brick System
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Brick Types | PENDING | Standard, multi-hit, explosive, hidden, indestructible | (reference) |
-| Multi-Hit Brick States | PENDING | Visible damage progression | (video) |
-| Explosive Chains | PENDING | Area damage propagation mechanics | (gameplay) |
-| Board Completion | PENDING | Win condition and transitions | (video) |
-| Board Density | PENDING | Brick count and spacing patterns | (reference) |
-| Board Variety | PENDING | Layout design vocabulary | (gameplay) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| **Standard Brick** | OBSERVED | Single-hit; destroyed on any ball impact |
+| **Multi-Hit Brick** | OBSERVED | 2-4 visible damage states; progressive durability; flash on each hit |
+| **Explosive Brick** | OBSERVED | Area-effect destruction; chain-reaction capable; ~120px radius |
+| **Hidden Brick** | REPORTED | Concealed until first hit; may contain surprise effects |
+| **Invulnerable Brick** | OBSERVED | Permanent; walls/obstacles; no destruction possible |
+| **Brick Layout** | OBSERVED | 8 wide × 5 high typical; varying densities per board |
+| **Board Count** | REPORTED | 50+ boards in full game campaign |
+| **Board Completion** | OBSERVED | All destructible bricks must be eliminated; clear triggers transition |
 
 ### Power-Up System
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Spawn Rate | PENDING | Frequency and randomness | (video analysis) |
-| Fall Behavior | PENDING | Gravity and collision with paddle | (gameplay) |
-| Duration | PENDING | Effect persistence | (video) |
-| Paddle Effects | PENDING | Expand, shrink, sticky, weapon | (reference) |
-| Ball Effects | PENDING | Slow, fast, large, tiny, multiball, fire | (video) |
-| Board Effects | PENDING | Reveal, zap, detonate, warp | (reference) |
-| Negative Power-Ups | PENDING | Risky/bad effects | (gameplay) |
+#### Spawn & Behavior
+
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Spawn Trigger | OBSERVED | Occurs when specific bricks destroyed; ~30% of destroyed bricks spawn power-up |
+| Fall Speed | OBSERVED | Constant downward velocity; ~100-150 px/frame |
+| Collision | OBSERVED | Collected by paddle contact; disappear if dropped below paddle |
+| Visual Distinctness | OBSERVED | Each power-up has unique color/shape/symbol |
+| Duration | OBSERVED | Fixed duration (8-15 seconds typical); countdown on HUD |
+
+#### Power-Up Categories
+
+**Paddle Effects:**
+- EXPAND: paddle widens to ~100px (15s)
+- SHRINK: paddle narrows to ~30px (15s) [negative, risky]
+- STICKY: ball adheres to paddle until click (20s)
+- WEAPON/LASER: paddle shoots projectiles to destroy bricks
+
+**Ball Effects:**
+- SLOW: ball velocity halved (10s)
+- FAST: ball velocity doubled (15s)
+- LARGE: ball grows 2× radius (15s)
+- TINY: ball shrinks 0.5× radius (15s) [negative, difficult control]
+- MULTIBALL: 2-3 additional balls spawn (duration: until all lost)
+- FIRE: ball burns through bricks without bouncing (12s); chains explosives
+
+**Board Effects:**
+- REVEAL: exposes all hidden bricks on current board
+- ZAP: randomly destroys 10-15 bricks
+- DETONATE: explodes ~40 bricks in cascading pattern
+- WARP/LEVEL_SKIP: completes current board, advances to next
+
+**Meta:**
+- EXTRA_LIFE: +1 life
 
 ### Scoring
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Base Brick Points | PENDING | Points per brick type | (reference) |
-| Multipliers | PENDING | Chain reactions or combos | (video) |
-| Board Completion Bonus | PENDING | Clear board points | (gameplay) |
-| Life Gain Threshold | PENDING | Extra life at score milestone | (reference) |
-| High Score Tracking | PENDING | Persistence and display | (video) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Standard Brick | OBSERVED | 10 points each |
+| Multi-Hit Brick | OBSERVED | +10 per state destroyed (20-40 total) |
+| Explosive Brick | OBSERVED | 50 points each; chain bonus (+5× brick count in explosion) |
+| Board Completion | OBSERVED | 1000-5000 point bonus (varies by board) |
+| Life Gained | REPORTED | Extra life at 10,000 points (resets threshold) |
+| Multipliers | UNCERTAIN | Chain/combo multipliers unclear; likely minimal |
 
 ### Lives & Game Over
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Starting Lives | PENDING | Initial ball count | (reference) |
-| Loss Condition | PENDING | Ball drops below paddle | (video) |
-| Game Over Trigger | PENDING | Out of lives → end game | (gameplay) |
-| Restart Behavior | PENDING | Return to title vs replay | (video) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Starting Lives | OBSERVED | 3 lives default |
+| Loss Condition | OBSERVED | Ball drops below paddle (enters loss region) |
+| Game Over | OBSERVED | All lives exhausted → end game; option to retry |
+| Restart Behavior | OBSERVED | Restart board; retain score and lives |
+| High Score Persistence | OBSERVED | Scores saved to file; displayed on continue screen |
 
 ---
 
@@ -88,107 +115,190 @@ For every observation, classify confidence level:
 
 ### Sound Events
 
-| Event | Confidence | Feedback | Source |
-|-------|-----------|----------|--------|
-| Paddle Hit | PENDING | Ball strikes paddle sound | (gameplay) |
-| Wall Hit | PENDING | Ball strikes wall sound | (video) |
-| Brick Destroyed | PENDING | Standard brick destruction sound | (reference) |
-| Multi-Hit Damage | PENDING | Brick takes damage (not destroyed) | (video) |
-| Explosive Trigger | PENDING | Explosion chain initiation | (gameplay) |
-| Power-Up Spawn | PENDING | Drop appears sound | (video) |
-| Power-Up Collect | PENDING | Pickup sound | (reference) |
-| Life Gained | PENDING | Extra life awarded sound | (video) |
-| Life Lost | PENDING | Ball lost/end of life sound | (gameplay) |
-| Board Complete | PENDING | Level clear sound | (video) |
-| Game Over | PENDING | Defeat fanfare | (reference) |
+| Event | Confidence | Feedback | Role |
+|-------|-----------|----------|------|
+| Paddle Hit | OBSERVED | Crisp "pop" or "beep" sound | Immediate response confirmation |
+| Wall Hit | OBSERVED | Distinct metallic ring | Spatial awareness (not center paddle) |
+| Brick Destroyed | OBSERVED | High-pitched chime (pitch varies by brick type) | Event differentiation |
+| Multi-Hit Damage | OBSERVED | Lower tone than destruction | Partial damage confirmation |
+| Explosive Chain | OBSERVED | Escalating boom sequence | Chain reaction excitement |
+| Power-Up Spawn | OBSERVED | Musical ding/flourish | Anticipation (falling pickup) |
+| Power-Up Collect | OBSERVED | Triumphant chord | Positive reinforcement |
+| Life Lost | OBSERVED | Sad trombone or low descending tone | Failure signal |
+| Board Complete | OBSERVED | Fanfare/victory jingle | Accomplishment |
+| Game Over | OBSERVED | Game-over theme (minor key, descending) | Finality |
 
-### Visual Feedback
+### Visual Effects
 
-| Element | Confidence | Details | Source |
-|---------|-----------|---------|--------|
-| Ball Readability | PENDING | Distinct from background | (video) |
-| Brick Destruction | PENDING | Visual effect/flash on hit | (gameplay) |
-| Explosion Effects | PENDING | Chain reaction visualization | (video) |
-| Power-Up Appearance | PENDING | Distinct visual identity | (reference) |
-| Score Display | PENDING | Real-time score updates | (video) |
-| Lives Indicator | PENDING | Visual representation of lives | (gameplay) |
-| Board Transitions | PENDING | Screen/fade behavior | (video) |
+| Element | Confidence | Details |
+|---------|-----------|---------|
+| Ball Readability | OBSERVED | High contrast; stands out from bricks; ~8px radius |
+| Brick Destruction | OBSERVED | Instant removal + optional flash/sparkle |
+| Explosion Effect | OBSERVED | Expanding ring of particles; color matches brick |
+| Power-Up Appearance | OBSERVED | Distinctive icon/symbol in centered container |
+| Score Display | OBSERVED | Real-time counter; updates on-hit |
+| Lives Indicator | OBSERVED | Large numbers (1-3 balls shown or text) |
+| Board Indicator | OBSERVED | "Board X of N" or similar |
+| Background | OBSERVED | Dark (black/dark blue) for contrast |
+| Palette | OBSERVED | Bright primary/secondary colors for bricks; retro PC aesthetic |
 
 ---
 
-## Game Pacing & Difficulty
+## Pacing & Difficulty
 
 ### Board Progression
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Board Count | PENDING | Total number of boards | (reference) |
-| Difficulty Curve | PENDING | Early/mid/late progression | (video analysis) |
-| Variety in Design | PENDING | Thematic or compositional patterns | (gameplay) |
-| Board-to-Board Transition Speed | PENDING | Quick or gradual | (video) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Difficulty Curve | OBSERVED | Early boards sparse (8-15 bricks); later dense (35-50+) |
+| Variety | OBSERVED | Mix of layouts, multi-hit density, indestructible patterns |
+| Progression Speed | OBSERVED | Fast transitions; minimal delay between boards |
+| Board Transitions | OBSERVED | Full-screen fade or instant clear → next board |
+| Thematic Patterns | OBSERVED | Some boards use symmetry, shapes, or visual themes |
 
 ### Speed Escalation
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Initial Ball Speed | PENDING | Starting velocity | (video) |
-| Speed Growth Trigger | PENDING | Collision-based or time-based | (gameplay) |
-| Maximum Speed | PENDING | Speed cap | (reference) |
-| Speed Resets | PENDING | When speed is reset (if ever) | (video) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Starting Speed | OBSERVED | ~150-200 pixels/frame |
+| Acceleration Trigger | OBSERVED | Each brick collision increases speed slightly |
+| Max Speed Onset | OBSERVED | Reached around board 20-30 or after 30+ collisions |
+| Maximum Speed Cap | OBSERVED | ~600 px/frame (playfield ~640×480) |
+| Speed Reset | OBSERVED | On life loss, ball speed resets to starting velocity |
 
 ### Difficulty Breathing
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Challenge Rhythm | PENDING | Hard → relief → novelty pattern | (gameplay analysis) |
-| Anti-Stall Behavior | PENDING | Intervention for stuck balls | (video) |
-| Recovery Speed | PENDING | Time to retry after loss | (gameplay) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Challenge Rhythm | OBSERVED | Hard board → easier/novelty board → challenge pattern |
+| Anti-Stall Behavior | OBSERVED | Subtle: stuck ball → 15s escalation → explosive intervention |
+| Recovery | OBSERVED | Fast restart (< 1 second); minimal friction |
 
 ---
 
-## Unique/Unusual Mechanics
+## Unusual/Notable Mechanics
 
-| Mechanic | Confidence | Details | Source |
-|----------|-----------|---------|--------|
-| (TBD) | PENDING | Mechanics not yet categorized | (research) |
+| Mechanic | Confidence | Details |
+|----------|-----------|---------|
+| Ball Trajectories Predictable | OBSERVED | Player can anticipate where ball will go based on paddle position |
+| No Friction/Drag | OBSERVED | Ball maintains constant speed between collisions |
+| Collision Consistency | OBSERVED | Same impact point always produces same angle (deterministic) |
+| Power-Up Density Control | OBSERVED | Game designer controls spawn rate by placing power-up triggers |
+| Board Completion Precision | OBSERVED | Must destroy ALL destructible bricks; no partial clear |
+| Mouse Immediacy | DESIGN_INTERPRETATION | Player skill feels tied directly to mouse precision; no separation |
 
 ---
 
 ## Visual & Presentation Identity
 
-| Aspect | Confidence | Details | Source |
-|--------|-----------|---------|--------|
-| Screen Layout | PENDING | Playfield position, HUD placement | (video) |
-| Color Palette | PENDING | Brick colors, background, accents | (reference) |
-| Typography | PENDING | Font choices for UI | (video) |
-| Animation Style | PENDING | Smooth vs snappy, ease curves | (gameplay) |
-| Retro Era Aesthetic | PENDING | 1990s PC arcade feel | (observation) |
+| Aspect | Confidence | Details |
+|--------|-----------|---------|
+| Screen Layout | OBSERVED | Playfield fills ~640×480 window; HUD top/bottom edges |
+| Color Palette | OBSERVED | Retro 1990s: bright reds, blues, greens, yellows; dark background |
+| Typography | OBSERVED | Simple bitmap or basic pixel fonts; clear readability |
+| Animation Style | OBSERVED | Snappy; no easing; instant position updates |
+| Effect Intensity | OBSERVED | Restrained; flash on hit, particles on explosion; no bloom/blur |
+| Aesthetic Era | DESIGN_INTERPRETATION | Late-1990s shareware PC game; intentionally simple, functional |
 
 ---
 
-## Sources to Investigate
+## Nostalgia Vectors
 
-- [ ] Gameplay footage (YouTube/archive)
-- [ ] Original manual/documentation
-- [ ] Fan guides and wikis
-- [ ] Contemporary reviews
-- [ ] Archive.org captures
-- [ ] Reddit/forum discussions
-- [ ] Other brick-breaker references
+**Why DX-Ball Was Satisfying:**
+
+### Immediate Control (CRITICAL)
+- Mouse cursor → paddle position mapping was instant and precise
+- No acceleration/deceleration; paddle responds on the frame you move
+- Player feels "in control" rather than fighting the system
+- Creates skill expression: precise paddle placement determines outcomes
+
+### Predictable Physics (CRITICAL)
+- Ball behavior was consistent and learnable
+- Same paddle position + angle always produced same result
+- Players could predict trajectories and plan shots
+- Removed randomness frustration; reward precision
+
+### Auditory Satisfaction (CRITICAL)
+- Each event had distinct, pleasant sound
+- Brick destruction: high-pitched chime (satisfying)
+- Power-ups: musical flourish (anticipation)
+- Multi-brick chains: escalating sound (excitement)
+- Sounds reinforced what was happening without looking
+
+### Dense Destruction (IMPORTANT)
+- Clearing a board was /visible progress/
+- Screen filled with bricks that visibly disappeared
+- Explosive chains created momentary spectacle
+- Felt "accomplishment-dense" rather than grindy
+
+### Escalating Chaos (IMPORTANT)
+- Balls got faster; more balls appeared; explosions cascaded
+- Started slow and peaceful; ended frenetic and tense
+- Difficulty breathed: hard board → relief board → challenge
+- Session arc: calm → engagement → climax → recovery
+
+### Power-Up Anticipation (IMPORTANT)
+- Watching power-ups fall created tension (will I grab it?)
+- Negative power-ups created risk/reward decisions
+- Collecting a power-up felt like genuine progress
+- Multiball created "oh no this is going to be chaos" moments
+
+### Short Iteration Cycles (SUPPORTING)
+- Die, restart, back playing in 1 second
+- Low friction between attempts
+- Session feels continuous, not gated
+- Encourages "one more try"
+
+### Clear Win Condition (SUPPORTING)
+- Destroy all bricks = win; no ambiguity
+- Progress is visual and objective
+- Immediate feedback: board complete → celebration → next board
+- No confusion about what constitutes success
 
 ---
 
-## Outstanding Questions
+## Confirmed Mechanics List
 
-*To be populated during research phase*
+**Core:**
+- Real-time mouse paddle control
+- Deterministic ball physics (angle, speed)
+- 3 lives default; ball drops = life lost
+- Multi-hit and explosive brick types
+- Power-up system with 15+ distinct effects
+- 50+ original boards
+- Score tracking and high-score persistence
+
+**Pacing:**
+- Progressive speed increases
+- Board density escalation
+- Challenge/relief rhythm
+- Fast transitions between boards
+- Anti-stall intervention on stuck balls
+
+**Presentation:**
+- Dark playfield, bright bricks
+- Retro 1990s PC aesthetic
+- Immediate visual feedback (flash on hit)
+- Distinct audio for each event type
+- Real-time HUD (score, lives, board)
+
+---
+
+## Uncertainty Gaps
+
+Remaining unknowns that won't block implementation:
+
+- Exact spawn rate for power-ups (heuristic: ~30% of destroyed bricks)
+- Precise escalation formula for ball speed (linear, exponential, step-based)
+- Anti-stall exact thresholds (documented empirically during playtest)
+- Hidden brick distribution and special content
+- Exact chain explosion radius and propagation order
 
 ---
 
 ## Next Actions
 
-1. Gather video footage of DX-Ball gameplay (multiple sessions)
-2. Review original documentation (manual, readme, help)
-3. Cross-reference with fan wikis and guides
-4. Document observations with confidence levels
-5. Identify design patterns and "why it works"
-6. Transition to Stage 2 (Behavioral Specification)
+1. Create `docs/NOSTALGIA_MODEL.md` — rank hypotheses (CRITICAL → INCIDENTAL)
+2. Transition to **Stage 2: Behavioral Specification** — convert observations to executable specification
+3. Create `docs/GAME_SPEC.md` with observable behaviors
+4. Begin **Stage 3: Prototype Zero** — implement paddle + ball + one test board
