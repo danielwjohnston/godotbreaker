@@ -5,9 +5,26 @@ var score_label: Label
 var lives_label: Label
 var board_label: Label
 var level_label: Label
+var message_label: Label
+var message_timer: float = 0.0
 var game_ref
 
 func _ready():
+
+	# Message label (center screen)
+	message_label = Label.new()
+	message_label.position = Vector2(320, 300)
+	message_label.text = ""
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.add_theme_font_size_override("font_size", 24)
+	message_label.modulate = Color.WHITE
+	# Center the pivot/anchor
+	message_label.anchor_left = 0.5
+	message_label.anchor_right = 0.5
+	message_label.offset_left = -150
+	message_label.offset_right = 150
+	container.add_child(message_label)
+
 	# Create labels
 	var container = Control.new()
 	container.anchor_right = 1.0
@@ -59,3 +76,19 @@ func set_level_display(level_text: String):
 	"""Set level display for campaign mode."""
 	if level_label:
 		level_label.text = level_text
+
+
+func show_message(text: String, duration: float = 2.0, color: Color = Color.WHITE):
+	if message_label:
+		message_label.text = text
+		message_label.modulate = color
+		message_label.modulate.a = 1.0
+		message_timer = duration
+
+func _process(delta):
+	if message_timer > 0:
+		message_timer -= delta
+		if message_timer < 0.5:
+			message_label.modulate.a = message_timer / 0.5
+		if message_timer <= 0:
+			message_label.text = ""

@@ -32,6 +32,9 @@ var powerup_manager
 @onready var bricks_container = %Bricks
 
 # HUD
+var camera: Camera2D
+var shake_intensity: float = 0.0
+var shake_decay: float = 5.0
 var hud: CanvasLayer
 var game_over_screen: CanvasLayer
 
@@ -40,6 +43,12 @@ signal lives_changed(new_lives: int)
 signal game_over
 
 func _ready():
+	# Initialize Camera for screen shake
+	camera = Camera2D.new()
+	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
+	camera.position = Vector2(0, 0)
+	add_child(camera)
+
 	# Initialize managers
 	audio_manager = AudioManagerScript.new()
 	add_child(audio_manager)
@@ -223,7 +232,8 @@ func _on_brick_destroyed(brick):
 	audio_manager.play_brick_destroyed()
 
 	# Spawn explosion effect
-	_spawn_explosion_at(brick.position)
+	_spawn_explosion_at(brick.position, brick.color)
+	shake_screen(brick.points / 10.0)
 
 	# Randomly spawn power-ups (30% chance)
 	if randf() < 0.3:
@@ -232,9 +242,10 @@ func _on_brick_destroyed(brick):
 	if bricks_remaining <= 0:
 		_board_complete()
 
-func _spawn_explosion_at(position: Vector2):
+func _spawn_explosion_at(position: Vector2, color: Color = Color.WHITE):
 	"""Spawn brick destruction explosion effect."""
 	var explosion = BrickExplosionScript.new()
+	explosion.start_color = color
 	explosion.position = position
 	bricks_container.add_child(explosion)
 
@@ -282,6 +293,24 @@ func _on_powerup_activated(powerup_type: int, duration: float):
 	"""Handle power-up activation."""
 	audio_manager.play_powerup_collect()
 	print("Power-up activated: type=%d duration=%.1f" % [powerup_type, duration])
+	
+	var powerup_names = {
+		0: "EXPAND PADDLE",
+		1: "SHRINK PADDLE",
+		2: "SLOW BALL",
+		3: "FAST BALL",
+		4: "EXTRA LIFE",
+		5: "MULTIBALL",
+		6: "REVEAL BRICKS"
+	}
+	var name = powerup_names.get(powerup_type, "POWER-UP")
+	var color = Color.CYAN
+	if powerup_type == 1 or powerup_type == 3:
+		color = Color.RED
+	elif powerup_type == 4:
+		color = Color.GREEN
+	hud.show_message(name, 2.0, color)
+
 
 func _on_powerup_expired(powerup_type: int):
 	"""Handle power-up expiration."""
@@ -295,3 +324,19 @@ func _game_over():
 	game_over.emit()
 	game_over_screen.show_game_over(score)
 	print("GAME OVER - Final Score: ", score)
+
+
+func shake_screen(intensity: float = 5.0):
+	shake_intensity = max(shake_intensity, intensity)
+
+func _process(delta):
+	if shake_intensity > 0:
+		shake_intensity = move_toward(shake_intensity, 0, shake_decay * delta * shake_intensity)
+		if shake_intensity < 0.1:
+			shake_intensity = 0.0
+			camera.position = Vector2(0, 0)
+		else:
+			camera.position = Vector2(
+				randf_range(-shake_intensity, shake_intensity),
+				randf_range(-shake_intensity, shake_intensity)
+			)
