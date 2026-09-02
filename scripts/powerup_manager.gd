@@ -1,6 +1,9 @@
 extends Node
 class_name PowerUpManager
 
+# Preload scripts
+var PowerUpScript = preload("res://scripts/powerup.gd")
+
 # Active power-up effects
 var active_effects: Dictionary = {}
 var effect_timers: Dictionary = {}
@@ -28,25 +31,25 @@ func activate_powerup(powerup_type: int):
 	var duration = 0.0
 
 	match powerup_type:
-		PowerUp.Type.EXPAND_PADDLE:
+		PowerUpScript.Type.EXPAND_PADDLE:
 			_expand_paddle()
 			duration = 12.0
-		PowerUp.Type.SHRINK_PADDLE:
+		PowerUpScript.Type.SHRINK_PADDLE:
 			_shrink_paddle()
 			duration = 10.0
-		PowerUp.Type.SLOW_BALL:
+		PowerUpScript.Type.SLOW_BALL:
 			_slow_ball()
 			duration = 8.0
-		PowerUp.Type.FAST_BALL:
+		PowerUpScript.Type.FAST_BALL:
 			_fast_ball()
 			duration = 12.0
-		PowerUp.Type.EXTRA_LIFE:
+		PowerUpScript.Type.EXTRA_LIFE:
 			_extra_life()
 			return
-		PowerUp.Type.MULTIBALL:
+		PowerUpScript.Type.MULTIBALL:
 			_multiball()
 			duration = 20.0
-		PowerUp.Type.REVEAL_BRICKS:
+		PowerUpScript.Type.REVEAL_BRICKS:
 			_reveal_bricks()
 			return
 
@@ -110,17 +113,17 @@ func _expire_powerup(powerup_type: int):
 	effect_timers.erase(powerup_type)
 
 	match powerup_type:
-		PowerUp.Type.EXPAND_PADDLE:
+		PowerUpScript.Type.EXPAND_PADDLE:
 			paddle.paddle_width = 60.0
-		PowerUp.Type.SHRINK_PADDLE:
+		PowerUpScript.Type.SHRINK_PADDLE:
 			paddle.paddle_width = 60.0
-		PowerUp.Type.SLOW_BALL:
+		PowerUpScript.Type.SLOW_BALL:
 			ball.speed = ball.speed * 2.0
 			ball.velocity = ball.velocity.normalized() * ball.speed
-		PowerUp.Type.FAST_BALL:
+		PowerUpScript.Type.FAST_BALL:
 			ball.speed = ball.speed / 1.5
 			ball.velocity = ball.velocity.normalized() * ball.speed
-		PowerUp.Type.MULTIBALL:
+		PowerUpScript.Type.MULTIBALL:
 			pass  # Balls continue until lost
 
 	powerup_expired.emit(powerup_type)

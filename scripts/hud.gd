@@ -9,8 +9,8 @@ var game_ref
 func _ready():
 	# Create labels
 	var container = Control.new()
-	container.anchors_right = 1.0
-	container.anchors_bottom = 1.0
+	container.anchor_right = 1.0
+	container.anchor_bottom = 1.0
 	add_child(container)
 
 	# Score label (top-left)
