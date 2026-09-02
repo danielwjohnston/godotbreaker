@@ -11,20 +11,6 @@ var game_ref
 
 func _ready():
 
-	# Message label (center screen)
-	message_label = Label.new()
-	message_label.position = Vector2(320, 300)
-	message_label.text = ""
-	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	message_label.add_theme_font_size_override("font_size", 24)
-	message_label.modulate = Color.WHITE
-	# Center the pivot/anchor
-	message_label.anchor_left = 0.5
-	message_label.anchor_right = 0.5
-	message_label.offset_left = -150
-	message_label.offset_right = 150
-	container.add_child(message_label)
-
 	# Create labels
 	var container = Control.new()
 	container.anchor_right = 1.0
@@ -55,6 +41,20 @@ func _ready():
 	level_label.text = ""
 	level_label.add_theme_font_size_override("font_size", 20)
 	container.add_child(level_label)
+	# Message label (center screen)
+	message_label = Label.new()
+	message_label.position = Vector2(320, 300)
+	message_label.text = ""
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	message_label.add_theme_font_size_override("font_size", 24)
+	message_label.modulate = Color.WHITE
+	# Center the pivot/anchor
+	message_label.anchor_left = 0.5
+	message_label.anchor_right = 0.5
+	message_label.offset_left = -150
+	message_label.offset_right = 150
+	container.add_child(message_label)
+
 
 func connect_to_game(game):
 	"""Connect HUD to game signals."""
