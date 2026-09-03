@@ -13,6 +13,7 @@ const PowerUpManagerScript = preload("res://scripts/powerup_manager.gd")
 const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const HUDScript = preload("res://scripts/hud.gd")
 const GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
+const HighScoresScript = preload("res://scripts/high_scores.gd")
 const BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
 const BoardGeneratorScript = preload("res://scripts/board_generator.gd")
 const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
@@ -67,6 +68,7 @@ var shake_intensity: float = 0.0
 var shake_decay: float = 5.0
 var hud
 var game_over_screen
+var high_scores
 
 var falling_bricks_active: bool = false
 var _explosion_queue: Array = []
@@ -94,8 +96,12 @@ func _ready():
 	add_child(hud)
 	hud.connect_to_game(self)
 
+	high_scores = HighScoresScript.new()
+	add_child(high_scores)
+
 	game_over_screen = GameOverScreenScript.new()
 	add_child(game_over_screen)
+	game_over_screen.high_scores = high_scores
 	game_over_screen.visible = false
 
 	powerup_manager = PowerUpManagerScript.new()
@@ -148,6 +154,11 @@ func _input(event: InputEvent):
 			launch_ball()
 		elif paddle.guns_active:
 			paddle.try_fire()
+		return
+
+	# While the player is typing initials on the game-over screen, that screen
+	# owns the keyboard.
+	if game_over_screen and game_over_screen.is_entering_name:
 		return
 
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -461,7 +472,7 @@ func _game_over():
 	powerup_manager.clear_all()
 	audio_manager.play_game_over()
 	game_over.emit()
-	game_over_screen.show_game_over(score)
+	game_over_screen.show_game_over(score, current_level)
 
 # ------------------------------------------------------------- power-up hooks
 

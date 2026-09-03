@@ -55,6 +55,7 @@ func _ready():
 	await _test_level_warp()
 	await _test_golden_paddle_angles()
 	await _test_frame_rate_independence()
+	await _test_high_scores()
 
 	_report()
 
@@ -765,6 +766,77 @@ func _test_frame_rate_independence():
 
 	Engine.physics_ticks_per_second = 60
 	game.is_board_complete_flag = false
+
+# ---------------------------------------------------------------- high scores
+
+func _test_high_scores():
+	print("[high scores]  (D1 -- the original shipped SCORE.DAT; we had nothing)")
+	var hs = game.high_scores
+	_check("high score table exists", hs != null)
+	if hs == null:
+		return
+
+	hs.clear_table()
+	_check("empty table starts empty", hs.top().is_empty())
+	_check("a zero score never qualifies", not hs.qualifies(0),
+		"a fresh table must not accept a scoreless run")
+	_check("any positive score qualifies on an empty table", hs.qualifies(1))
+
+	var rank_a: int = hs.submit("abc", 5000, 3)
+	_check("submitting a qualifying score returns its rank", rank_a == 1,
+		"rank=%d" % rank_a)
+	_check("names are upper-cased and clamped to 3 chars",
+		String(hs.top()[0]["name"]) == "ABC", String(hs.top()[0]["name"]))
+
+	hs.submit("zzz", 9000, 5)
+	hs.submit("mid", 2500, 2)
+	var scores: Array = []
+	for e in hs.top():
+		scores.append(int(e["score"]))
+	_check("table is sorted descending", scores == [9000, 5000, 2500], str(scores))
+	_check("rank_for places a score correctly", hs.rank_for(6000) == 2,
+		"rank_for(6000)=%d" % hs.rank_for(6000))
+
+	# Overfill: the table must cap and drop the weakest entry.
+	for i in range(15):
+		hs.submit("P%d" % i, 100 + i * 10, 1)
+	_check("table caps at TABLE_SIZE", hs.top().size() == hs.TABLE_SIZE,
+		"%d entries" % hs.top().size())
+	_check("weakest entries are dropped, best retained", hs.best_score() == 9000,
+		"best=%d" % hs.best_score())
+
+	# Persistence: a fresh instance must read back what was saved.
+	var reloaded = load("res://scripts/high_scores.gd").new()
+	add_child(reloaded)
+	await get_tree().process_frame
+	_check("table persists across instances",
+		reloaded.best_score() == 9000 and reloaded.top().size() == hs.top().size(),
+		"reloaded best=%d entries=%d" % [reloaded.best_score(), reloaded.top().size()])
+	reloaded.queue_free()
+
+	# A non-qualifying score must not open the initials prompt.
+	game.game_over_screen.show_game_over(1, 1)
+	_check("a non-qualifying score does not prompt for initials",
+		not game.game_over_screen.is_entering_name)
+
+	# A qualifying score must.
+	game.game_over_screen.show_game_over(99999, 7)
+	_check("a qualifying score prompts for initials",
+		game.game_over_screen.is_entering_name)
+
+	# Game must not consume keys while initials are being typed.
+	var before_level: int = game.current_level
+	var key := InputEventKey.new()
+	key.keycode = KEY_R
+	key.pressed = true
+	Input.parse_input_event(key)
+	await get_tree().physics_frame
+	_check("game does not steal keys during initials entry",
+		game.current_level == before_level and game.game_over_screen.is_entering_name)
+
+	hs.clear_table()
+	game.game_over_screen.is_entering_name = false
+	game.game_over_screen.visible = false
 
 # -------------------------------------------------------------------- report
 
