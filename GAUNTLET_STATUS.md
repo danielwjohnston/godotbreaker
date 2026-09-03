@@ -66,7 +66,7 @@ non-zero on failure**.
 
 ```
 godot --headless res://scenes/test_runner.tscn
-→ checks: 66   failures: 0   RESULT: PASS   (exit 0)
+→ checks: 72   failures: 0   RESULT: PASS   (exit 0)
 ```
 
 Visual confirmation captured from the game's own viewport
@@ -103,8 +103,8 @@ and are labelled, multiball puts three balls in play.
 | Anti-stall | dead-centre bias; cleared 5 → 23 bricks / 30 s | PASS | — | — |
 | Wall bodies exist | 3 `StaticBody2D` walls asserted | PASS | — | — |
 | Entities render | ball / paddle / 50 bricks all have drawables | PASS | — | — |
-| Frame-rate independence | **NOT TESTED** | **UNVERIFIED** | MEDIUM | Test at 120 Hz and under frame spikes (§51) |
-| Input latency | **NOT MEASURED** | **UNVERIFIED** | MEDIUM | Measure mouse→render path (§52) |
+| Frame-rate independence | identical distance at 30/60/120/144 Hz (0.001 px deviation); paddle returns at every rate | PASS | — | — |
+| Input latency | **STILL NOT MEASURED** | **UNVERIFIED** | MEDIUM | Was marked closed without a measurement; reopened as D-020 (§52) |
 
 ## Stage 4 — Vertical slice
 

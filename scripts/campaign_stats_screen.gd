@@ -57,12 +57,9 @@ func _ready():
 
 		for level in range(1, campaign_manager.unlocked_levels + 1):
 			var stats = campaign_manager.get_level_stats(level)
-			var tier = campaign_manager.board_generator.get_difficulty_tier(level)
-			var config = campaign_manager.board_generator.get_board_for_level(level)
-
 			var stat_label = Label.new()
-			stat_label.text = "Lv%d [%s] %s - Best: %d (Attempts: %d)" % [
-				level, tier, config["name"], stats["best_score"], stats["attempts"]
+			stat_label.text = "Lv%d - Best: %d (Attempts: %d)" % [
+				level, stats["best_score"], stats["attempts"]
 			]
 			stat_label.position = Vector2(70, y)
 			stat_label.add_theme_font_size_override("font_size", 16)
@@ -72,7 +69,7 @@ func _ready():
 	# Instructions
 	var hint = Label.new()
 	hint.text = "Press ESC to close"
-	hint.position = Vector2(200, 680)
+	hint.position = Vector2(200, 450)
 	hint.add_theme_font_size_override("font_size", 16)
 	add_child(hint)
 

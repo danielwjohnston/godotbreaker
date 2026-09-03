@@ -27,6 +27,7 @@ var seen_speed_violation := ""
 var seen_horizontal_stall := ""
 var max_observed_speed := 0.0
 
+
 func _ready():
 	game = GameScene.instantiate()
 	add_child(game)
@@ -51,6 +52,7 @@ func _ready():
 	await _test_explosive_chain()
 	await _test_board_clear_advances_level()
 	await _test_level_warp()
+	await _test_frame_rate_independence()
 
 	_report()
 
@@ -571,6 +573,101 @@ func _test_board_clear_advances_level():
 	_check("board-complete flag cleared for the new board",
 		not game.is_board_complete_flag)
 	_check("ball re-parked ready to launch", not game.ball.is_active)
+
+# ------------------------------------------------- frame-rate independence
+
+func _clear_all_bricks():
+	for b in _live_bricks():
+		b.queue_free()
+	game.bricks_remaining = 0
+	game.is_board_complete_flag = true   # suppress board-complete during the probe
+	await get_tree().physics_frame
+
+func _probe_free_flight(hz: int, seconds: float) -> Vector2:
+	"""Fly the ball with no obstacles for a fixed SIMULATED duration."""
+	Engine.physics_ticks_per_second = hz
+	game.powerup_manager.clear_all()
+	# Align to a physics-frame boundary BEFORE seeding state. Without this the
+	# first await can consume a partial step, and the resulting off-by-one step
+	# reads as frame-rate dependence: at 30Hz one step is 320/30 = 10.67px, which
+	# was exactly the "deviation" the first version of this test reported.
+	await get_tree().physics_frame
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.speed = 320.0
+	game.ball.speed_multiplier = 1.0
+	game.ball.pierce_mode = Ball.Pierce.NONE
+	game.ball.position = Vector2(320.0, 200.0)
+	game.ball.velocity = Vector2(0.55, 0.83).normalized() * 320.0
+	for i in range(int(seconds * hz)):
+		await get_tree().physics_frame
+	return game.ball.position
+
+func _probe_paddle_bounce(hz: int) -> Dictionary:
+	"""Drop the ball straight onto the paddle and see if it is returned."""
+	Engine.physics_ticks_per_second = hz
+	game.powerup_manager.clear_all()
+	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+	game.paddle.target_x = 320.0
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.speed = 320.0
+	game.ball.speed_multiplier = 1.0
+	game.ball.position = Vector2(320.0, 360.0)
+	game.ball.velocity = Vector2(0.0, 320.0)
+	var bounced := false
+	for i in range(int(0.6 * hz)):
+		await get_tree().physics_frame
+		if game.ball.velocity.y < 0.0:
+			bounced = true
+			break
+	return {"bounced": bounced, "y": game.ball.position.y}
+
+func _test_frame_rate_independence():
+	print("[frame-rate independence]  (D-019, §51)")
+	await _clear_all_bricks()
+
+	# A. Free flight: the same simulated time must cover the same distance at
+	#    any tick rate. Motion is velocity * delta, so this should hold exactly.
+	var results := {}
+	for hz in [30, 60, 120, 144]:
+		results[hz] = await _probe_free_flight(hz, 0.5)
+	var baseline: Vector2 = results[60]
+	var worst := 0.0
+	var detail := ""
+	for hz in results.keys():
+		var d: float = (results[hz] - baseline).length()
+		worst = maxf(worst, d)
+		detail += "%dHz=(%.1f,%.1f) " % [hz, results[hz].x, results[hz].y]
+	# Tolerance is sub-pixel: motion is velocity * delta, so identical simulated
+	# time must cover identical distance regardless of tick rate.
+	_check("ball travels the same distance at 30/60/120/144 Hz", worst < 1.0,
+		"max deviation %.3f px  [%s]" % [worst, detail.strip_edges()])
+
+	# B. Paddle return must work at every tick rate. The paddle is an
+	#    AnimatableBody2D the ball resolves against with move_and_collide; if its
+	#    transform is updated outside the physics step it can be stale when the
+	#    sweep runs.
+	var bounce_detail := ""
+	var all_bounced := true
+	for hz in [30, 60, 120, 144]:
+		var r: Dictionary = await _probe_paddle_bounce(hz)
+		if not r["bounced"]:
+			all_bounced = false
+		bounce_detail += "%dHz=%s " % [hz, "yes" if r["bounced"] else "NO"]
+	_check("paddle returns the ball at 30/60/120/144 Hz", all_bounced,
+		bounce_detail.strip_edges())
+
+	# C. NOT TESTABLE HEADLESSLY -- do not re-add.
+	#    Whether the paddle must be driven from _physics_process rather than
+	#    _process can only be distinguished when the render rate falls below the
+	#    physics rate. Engine.max_fps does not throttle the headless main loop:
+	#    measured 795 _process calls against 8 _physics_process calls (~99x), so
+	#    a _process-driven paddle is never stale here and any such check passes
+	#    unconditionally. A probe that cannot fail is not evidence.
+
+	Engine.physics_ticks_per_second = 60
+	game.is_board_complete_flag = false
 
 # -------------------------------------------------------------------- report
 

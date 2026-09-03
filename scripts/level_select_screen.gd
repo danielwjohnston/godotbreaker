@@ -25,8 +25,8 @@ func _ready():
 		var row = (level - 1) / 4
 		var col = (level - 1) % 4
 
-		var x = 100 + col * 150
-		var y = 100 + row * 100
+		var x = 40 + col * 140
+		var y = 100 + row * 90
 
 		var btn = Control.new()
 		btn.position = Vector2(x, y)
@@ -46,20 +46,14 @@ func _ready():
 		label.position = Vector2(20, 15)
 		btn.add_child(label)
 
-		# Tier text
-		if campaign_manager:
-			var tier = Label.new()
-			tier.text = campaign_manager.board_generator.get_difficulty_tier(level)
-			tier.add_theme_font_size_override("font_size", 14)
-			tier.position = Vector2(10, 45)
-			btn.add_child(tier)
+
 
 		level_buttons.append(btn)
 
 	# Instructions
 	var hint = Label.new()
 	hint.text = "Click to select • ESC to exit"
-	hint.position = Vector2(100, 520)
+	hint.position = Vector2(200, 440)
 	hint.add_theme_font_size_override("font_size", 18)
 	add_child(hint)
 

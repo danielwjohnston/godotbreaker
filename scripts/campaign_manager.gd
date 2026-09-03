@@ -66,9 +66,7 @@ func complete_level(score: int):
 
 func get_level_name(level: int) -> String:
 	"""Get name of level from board generator."""
-	var config = board_generator.get_board_for_level(level)
-	var tier = board_generator.get_difficulty_tier(level)
-	return "%s - %s (Level %d)" % [tier, config["name"], level]
+	return "Level %d" % level
 
 func get_level_stats(level: int) -> Dictionary:
 	"""Get stats for a specific level."""

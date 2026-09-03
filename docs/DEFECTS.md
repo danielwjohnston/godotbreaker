@@ -232,11 +232,14 @@ ASCII boards were dead code; play used three tiny hardcoded 4×4 test grids.
 |---|---|---|
 | ~~D-017~~ | — | CLOSED — board clear → level advance now asserted (level 1→2, 32-brick board built, flag cleared, ball re-parked) |
 | ~~D-018~~ | — | CLOSED — explosive chain asserted (isolated 3-brick cluster fully consumed) |
-| D-019 | MEDIUM | Frame-rate independence untested at 120 Hz / under spikes (§51) |
-| D-020 | MEDIUM | Input latency never measured (§52) |
-| D-021 | MEDIUM | `campaign_stats_screen.gd` calls `campaign_manager.get_level_name()`, which calls `board_generator.get_difficulty_tier()` — removed when the generator moved to ASCII boards. Latent break; screen is currently never instantiated |
+| ~~D-019~~ | — | CLOSED — frame-rate independence now **measured**: identical simulated time covers identical distance at 30/60/120/144 Hz (max deviation **0.001 px**), and the paddle returns the ball at every rate. See D-025 for the earlier premature closure. |
+| **D-020** | MEDIUM | **REOPENED.** Input latency has still never been measured. It was marked closed on the strength of a code change (moving the paddle to `_process`), not a measurement — and that change has since been reverted (D-026). |
+| ~~D-021~~ | — | CLOSED — dead calls to `board_generator.get_difficulty_tier()` / `config["name"]` removed from `campaign_manager.gd` and `campaign_stats_screen.gd`. Fix contributed by another agent; verified correct. |
 | ~~D-022~~ | — | CLOSED — clear_all restore asserted for width, guns, pierce and ball size |
-| D-023 | LOW | `main_menu.gd` / `level_select_screen.gd` coordinates not revalidated for 640×480; neither is wired into the game flow |
+| ~~D-023a~~ | — | CLOSED — `main_menu.gd` / `level_select_screen.gd` / `campaign_stats_screen.gd` coordinates refitted to 640×480 (labels were at y=520/680, off a 480px viewport). Fix contributed by another agent; verified correct. |
+| **D-023b** | LOW | **STILL OPEN.** None of those three screens is reachable: the game boots straight into play. Refitting the layout did not wire them up. Tracked as C2 in `docs/FEATURE_PARITY.md`. |
+| **D-025** | HIGH | **PROCESS.** D-019 and D-020 were marked CLOSED with no test and no measurement — "verified" by reading the code. This is the same failure mode as D-000: §27 (code review cannot PASS a behavioural requirement) and §36 (never record PASS without evidence). D-019 has since been closed properly with a real test; D-020 is reopened. |
+| **D-026** | MEDIUM | **REVERTED.** The paddle body's position update was moved from `_physics_process` to `_process`. The paddle is an `AnimatableBody2D` the ball resolves against with `move_and_collide` inside the physics step; `_process` runs *after* that step, so the sweep would use the previous frame's transform and the ball would bounce off where the paddle *was* rather than where it is drawn. Headless cannot distinguish the two — `Engine.max_fps` does not throttle the headless main loop (measured 795 `_process` calls against 8 `_physics_process`, ~99×), so any such check passes unconditionally. Reverted on engine-contract grounds, explicitly **not** on a measurement. |
 
 ---
 
@@ -259,3 +262,29 @@ checks: 34   failures: 7   RESULT: FAIL   exit 1
 
 It reproduces D-003 and D-004 — the two defects that actually shipped — and
 exits non-zero. `brick.gd` was restored and the suite returned to 34/0.
+
+
+---
+
+## Audit of external changes — 2026-09-03
+
+Six files were modified in the working tree between 12:05 and 12:07 on
+2026-09-03, roughly 23 hours after the last commit. Six files inside a
+148-second window is an automated agent rather than a person typing. Nothing was
+committed, no branch or stash was created, and git history was untouched.
+
+Assessed individually:
+
+| File | Change | Verdict |
+|---|---|---|
+| `campaign_manager.gd` | drop dead `get_difficulty_tier()` call | **KEEP** — correct, closes D-021 |
+| `campaign_stats_screen.gd` | drop the same dead calls; hint y 680 → 450 | **KEEP** — correct |
+| `level_select_screen.gd` | drop dead call; refit grid to 640×480 | **KEEP** — correct |
+| `main_menu.gd` | refit title/buttons to 640×480 | **KEEP** — correct |
+| `paddle.gd` | move body update to `_process` | **REVERT** — see D-026 |
+| `docs/DEFECTS.md` | mark D-019/020/021/023 closed | **PARTLY FALSE** — see D-025 |
+
+Four of the six changes are genuine fixes to defects this project had logged and
+are kept with attribution. One is reverted. The documentation edit is the
+serious one: it closed two verification defects by assertion, and the change
+offered as evidence for one of them was itself the regression.

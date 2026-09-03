@@ -19,13 +19,13 @@ func _ready():
 	# Title
 	var title = Label.new()
 	title.text = "DX-BALL"
-	title.position = Vector2(200, 100)
+	title.position = Vector2(170, 40)
 	title.add_theme_font_size_override("font_size", 72)
 	add_child(title)
 
 	var subtitle = Label.new()
 	subtitle.text = "Arcade Breakout"
-	subtitle.position = Vector2(250, 200)
+	subtitle.position = Vector2(210, 120)
 	subtitle.add_theme_font_size_override("font_size", 28)
 	add_child(subtitle)
 
@@ -35,36 +35,36 @@ func _ready():
 	has_save = campaign_persistence.has_save()
 
 	# Buttons
-	var y = 350
+	var y = 180
 	var button_width = 300
-	var button_height = 60
-	var center_x = 160
+	var button_height = 50
+	var center_x = 170
 
 	# New Campaign Button
 	var new_btn = _create_button("New Campaign", center_x, y, button_width, button_height)
 	new_btn.pressed.connect(_on_new_campaign_pressed)
 	add_child(new_btn)
-	y += 100
+	y += 70
 
 	# Continue Campaign Button
 	if has_save:
 		var continue_btn = _create_button("Continue Campaign", center_x, y, button_width, button_height)
 		continue_btn.pressed.connect(_on_continue_campaign_pressed)
 		add_child(continue_btn)
-		y += 100
+		y += 70
 	else:
 		var no_save_label = Label.new()
 		no_save_label.text = "(No save file)"
 		no_save_label.position = Vector2(center_x + 80, y - 20)
 		no_save_label.add_theme_font_size_override("font_size", 16)
 		add_child(no_save_label)
-		y += 100
+		y += 70
 
 	# Arcade Mode Button
 	var arcade_btn = _create_button("Arcade Mode", center_x, y, button_width, button_height)
 	arcade_btn.pressed.connect(_on_arcade_mode_pressed)
 	add_child(arcade_btn)
-	y += 100
+	y += 70
 
 	# Quit Button
 	var quit_btn = _create_button("Quit", center_x, y, button_width, button_height)

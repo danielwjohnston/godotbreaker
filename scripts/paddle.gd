@@ -133,6 +133,18 @@ func _fire() -> void:
 	fired.emit()
 
 func _physics_process(delta):
+	# The paddle is an AnimatableBody2D that the ball resolves against with
+	# move_and_collide during the physics step, so its transform is updated IN
+	# that step. Driving it from _process instead decouples the drawn paddle
+	# from the colliding paddle: _process runs after the frame's physics steps,
+	# so the sweep would see the previous frame's position and the ball would
+	# bounce off where the paddle was, not where it is drawn. In an arcade game
+	# whose entire skill is paddle placement, that is the wrong trade.
+	#
+	# NOTE: headless cannot distinguish the two -- max_fps does not throttle the
+	# headless main loop, so _process runs ~99x per physics step and a
+	# _process-driven paddle is never stale there. This is an engine-contract
+	# decision, not a measured one. See docs/DEFECTS.md D-020.
 	position.x = clampf(target_x, min_x(), max_x())
 
 	if guns_active:
