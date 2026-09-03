@@ -36,6 +36,7 @@ func _ready():
 
 	print("\n=== DX-BALL GAMEPLAY VERIFICATION ===\n")
 
+	await _test_title_menu()
 	_test_scene_structure()
 	_test_visuals_render()
 	_test_board_populated()
@@ -67,6 +68,31 @@ func _check(name: String, condition: bool, detail: String = ""):
 		print("  FAIL  %s%s" % [name, ("  (%s)" % detail) if detail else ""])
 		failures.append("%s%s" % [name, ("  (%s)" % detail) if detail else ""])
 
+# --------------------------------------------------------------- title menu
+
+func _test_title_menu():
+	print("[title menu]  (C2 -- these screens used to be unreachable dead code)")
+	_check("title menu exists", game.main_menu != null)
+	_check("title menu is shown at boot", game.main_menu != null and game.main_menu.visible)
+	_check("gameplay is suspended behind the menu",
+		game.awaiting_menu and get_tree().paused)
+	_check("ball is not in play while the menu is up", not game.ball.is_active)
+
+	# Gameplay input must be inert while the menu owns the screen.
+	_click_left(320.0)
+	await get_tree().physics_frame
+	_check("clicks do not serve while the menu is up", not game.ball.is_active)
+
+	# Choosing a mode must start play and dismiss the menu.
+	game._on_menu_arcade()
+	await get_tree().physics_frame
+	_check("choosing a mode dismisses the menu",
+		not game.main_menu.visible and not game.awaiting_menu)
+	_check("choosing a mode unpauses the game", not get_tree().paused)
+	_check("a board is built on start", game.bricks_remaining > 0,
+		"%d bricks" % game.bricks_remaining)
+	_check("ball is parked ready to serve", game.ball.is_parked)
+
 # ------------------------------------------------------------------ structure
 
 func _test_scene_structure():
@@ -88,8 +114,8 @@ func _test_scene_structure():
 	for c in game.get_children():
 		if c is CanvasLayer:
 			stray_hud += 1
-	_check("no duplicate HUD layers", stray_hud == 2,
-		"found %d CanvasLayers; expected exactly HUD + GameOverScreen" % stray_hud)
+	_check("no duplicate HUD layers", stray_hud == 3,
+		"found %d CanvasLayers; expected HUD + GameOverScreen + MainMenu" % stray_hud)
 
 func _has_drawable_child(n: Node) -> bool:
 	# Recursive: a drawable nested under a wrapper node still renders, so a

@@ -15,14 +15,19 @@ func _ready():
 	await get_tree().process_frame
 	await get_tree().physics_frame
 
-	await _shoot("01_board_start")
+	await _shoot("01_title_menu")
+
+	# Dismiss the title menu into play.
+	game._on_menu_arcade()
+	await get_tree().physics_frame
+	await _shoot("02_board_start")
 
 	game.launch_ball()
 	await _play(240)
-	await _shoot("02_rally")
+	await _shoot("03_rally")
 
 	await _play(420)
-	await _shoot("03_mid_board")
+	await _shoot("04_mid_board")
 
 	# Show a spread of capsule types plus split ball and the shooting paddle.
 	var PU = load("res://scripts/powerup.gd")
@@ -39,7 +44,7 @@ func _ready():
 		cap.setup(t)
 		x += 78.0
 	await _play(60)
-	await _shoot("04_powerups_showcase")
+	await _shoot("05_powerups_showcase")
 
 	print("captured to %s" % OUT_DIR)
 	get_tree().quit(0)

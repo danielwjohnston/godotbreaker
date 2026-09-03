@@ -14,6 +14,7 @@ const AudioManagerScript = preload("res://scripts/audio_manager.gd")
 const HUDScript = preload("res://scripts/hud.gd")
 const GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
 const HighScoresScript = preload("res://scripts/high_scores.gd")
+const MainMenuScript = preload("res://scripts/main_menu.gd")
 const BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
 const BoardGeneratorScript = preload("res://scripts/board_generator.gd")
 const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
@@ -69,6 +70,9 @@ var shake_decay: float = 5.0
 var hud
 var game_over_screen
 var high_scores
+var main_menu
+## True while the title menu is up: gameplay input is suspended.
+var awaiting_menu: bool = false
 
 var falling_bricks_active: bool = false
 var _explosion_queue: Array = []
@@ -120,6 +124,15 @@ func _ready():
 		board_generator = BoardGeneratorScript.new()
 		add_child(board_generator)
 
+	# Title menu. These screens existed but were unreachable -- the game booted
+	# straight into play, so they read as delivered features while being dead
+	# code (parity gap C2).
+	main_menu = MainMenuScript.new()
+	add_child(main_menu)
+	main_menu.start_new_campaign.connect(_on_menu_new_campaign)
+	main_menu.continue_campaign.connect(_on_menu_continue_campaign)
+	main_menu.play_arcade.connect(_on_menu_arcade)
+
 	_connect_primary_ball(ball)
 
 	score_changed.emit(score)
@@ -127,6 +140,54 @@ func _ready():
 
 	build_board()
 	reset_ball()
+	_open_menu()
+
+func _open_menu():
+	awaiting_menu = true
+	get_tree().paused = true
+	if main_menu:
+		main_menu.show_menu()
+
+func _close_menu():
+	awaiting_menu = false
+	if main_menu:
+		main_menu.visible = false
+	get_tree().paused = false
+
+func _on_menu_new_campaign():
+	use_campaign_mode = true
+	current_level = 1
+	score = 0
+	lives = STARTING_LIVES
+	is_game_over = false
+	score_changed.emit(score)
+	lives_changed.emit(lives)
+	if campaign_manager:
+		campaign_manager.start_level(1)
+	build_board()
+	reset_ball()
+	_close_menu()
+
+func _on_menu_continue_campaign():
+	use_campaign_mode = true
+	if campaign_manager:
+		current_level = maxi(campaign_manager.current_level, 1)
+		campaign_manager.start_level(current_level)
+	build_board()
+	reset_ball()
+	_close_menu()
+
+func _on_menu_arcade():
+	use_campaign_mode = true   # the board set is the content in both modes
+	current_level = 1
+	score = 0
+	lives = STARTING_LIVES
+	is_game_over = false
+	score_changed.emit(score)
+	lives_changed.emit(lives)
+	build_board()
+	reset_ball()
+	_close_menu()
 
 func _connect_primary_ball(b):
 	b.is_primary = true
@@ -140,6 +201,8 @@ func _connect_primary_ball(b):
 		b.wall_hit.connect(_on_wall_hit)
 
 func _input(event: InputEvent):
+	if awaiting_menu:
+		return
 	# Left click launches, same as SPACE. Mouse already drives the paddle, so
 	# requiring a reach to the keyboard to start each ball broke the flow.
 	if event is InputEventMouseButton and event.pressed \
@@ -158,6 +221,8 @@ func _input(event: InputEvent):
 
 	# While the player is typing initials on the game-over screen, that screen
 	# owns the keyboard.
+	if awaiting_menu:
+		return
 	if game_over_screen and game_over_screen.is_entering_name:
 		return
 
