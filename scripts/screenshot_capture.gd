@@ -56,7 +56,12 @@ func _play(n: int):
 			game.paddle.target_x = game.ball.position.x + 16.0 * sin(_frame * 0.07)
 		await get_tree().physics_frame
 
+func _ensure_out_dir():
+	# /tmp is periodically cleaned, so create the directory rather than assuming.
+	DirAccess.make_dir_recursive_absolute(OUT_DIR)
+
 func _shoot(name: String):
+	_ensure_out_dir()
 	await RenderingServer.frame_post_draw
 	var img := get_viewport().get_texture().get_image()
 	var path := "%s/%s.png" % [OUT_DIR, name]

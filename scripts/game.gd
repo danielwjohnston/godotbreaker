@@ -145,6 +145,8 @@ func _ready():
 func _open_menu():
 	awaiting_menu = true
 	get_tree().paused = true
+	if hud:
+		hud.visible = false   # the score/lives readout must not sit over the title
 	if main_menu:
 		main_menu.show_menu()
 
@@ -152,6 +154,8 @@ func _close_menu():
 	awaiting_menu = false
 	if main_menu:
 		main_menu.visible = false
+	if hud:
+		hud.visible = true
 	get_tree().paused = false
 
 func _on_menu_new_campaign():

@@ -77,6 +77,7 @@ func _test_title_menu():
 	_check("gameplay is suspended behind the menu",
 		game.awaiting_menu and get_tree().paused)
 	_check("ball is not in play while the menu is up", not game.ball.is_active)
+	_check("HUD is hidden behind the title menu", not game.hud.visible)
 
 	# Gameplay input must be inert while the menu owns the screen.
 	_click_left(320.0)
@@ -92,6 +93,7 @@ func _test_title_menu():
 	_check("a board is built on start", game.bricks_remaining > 0,
 		"%d bricks" % game.bricks_remaining)
 	_check("ball is parked ready to serve", game.ball.is_parked)
+	_check("HUD returns when play starts", game.hud.visible)
 
 # ------------------------------------------------------------------ structure
 
