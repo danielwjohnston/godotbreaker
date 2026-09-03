@@ -52,6 +52,7 @@ func _ready():
 	await _test_explosive_chain()
 	await _test_board_clear_advances_level()
 	await _test_level_warp()
+	await _test_golden_paddle_angles()
 	await _test_frame_rate_independence()
 
 	_report()
@@ -573,6 +574,52 @@ func _test_board_clear_advances_level():
 	_check("board-complete flag cleared for the new board",
 		not game.is_board_complete_flag)
 	_check("ball re-parked ready to launch", not game.ball.is_active)
+
+# ------------------------------------------------------- golden physics (§50)
+
+func _launch_offset_from_paddle(offset: float) -> Vector2:
+	"""Serve with the ball sitting `offset` px from the paddle centre."""
+	game.powerup_manager.clear_all()
+	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+	game.paddle.target_x = 320.0
+	await get_tree().physics_frame
+	game.ball.reset_position(320.0)
+	game.ball.rest_on_paddle(game.paddle)
+	game.ball.position.x = 320.0 + offset
+	game.ball.launch(320.0)
+	return game.ball.velocity
+
+func _test_golden_paddle_angles():
+	print("[golden physics]  (§50 -- ported from tests/test_physics.gd, which could never run)")
+	var half: float = game.paddle.DEFAULT_WIDTH / 2.0
+
+	var centre: Vector2 = await _launch_offset_from_paddle(0.0)
+	_check("PADDLE_CENTER: predominantly upward",
+		centre.y < 0.0 and absf(centre.y) > absf(centre.x),
+		"v=(%.1f, %.1f)" % [centre.x, centre.y])
+
+	var left: Vector2 = await _launch_offset_from_paddle(-half)
+	_check("PADDLE_LEFT_EDGE: strong leftward component",
+		left.x < -50.0 and left.y < 0.0, "v=(%.1f, %.1f)" % [left.x, left.y])
+
+	var right: Vector2 = await _launch_offset_from_paddle(half)
+	_check("PADDLE_RIGHT_EDGE: strong rightward component",
+		right.x > 50.0 and right.y < 0.0, "v=(%.1f, %.1f)" % [right.x, right.y])
+
+	_check("edge launches are mirror images",
+		absf(left.x + right.x) < 0.5 and absf(left.y - right.y) < 0.5,
+		"left=(%.1f,%.1f) right=(%.1f,%.1f)" % [left.x, left.y, right.x, right.y])
+
+	# Determinism: identical inputs must give a bit-identical velocity.
+	var a: Vector2 = await _launch_offset_from_paddle(-half * 0.5)
+	var b: Vector2 = await _launch_offset_from_paddle(-half * 0.5)
+	_check("LAUNCH_DETERMINISM: identical inputs give identical velocity",
+		a.x == b.x and a.y == b.y,
+		"a=(%.4f,%.4f) b=(%.4f,%.4f)" % [a.x, a.y, b.x, b.y])
+
+	_check("launch speed equals min_speed",
+		absf(centre.length() - game.ball.min_speed) < 0.5,
+		"%.1f vs %.1f" % [centre.length(), game.ball.min_speed])
 
 # ------------------------------------------------- frame-rate independence
 
