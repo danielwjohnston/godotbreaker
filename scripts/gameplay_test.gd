@@ -39,6 +39,7 @@ func _ready():
 	_test_scene_structure()
 	_test_visuals_render()
 	_test_board_populated()
+	await _test_full_board_set()
 	await _test_serve_from_paddle()
 	await _test_rally_destroys_bricks()
 	_test_continuous_invariants()
@@ -140,6 +141,55 @@ func _test_board_populated():
 		if b.position.x < 0 or b.position.x > 640 or b.position.y < 0 or b.position.y > 480:
 			in_bounds = false
 	_check("all bricks inside the 640x480 playfield", in_bounds)
+
+# ------------------------------------------------------------- full board set
+
+func _test_full_board_set():
+	print("[board set]  (every board, not just level 1)")
+	var gen = game.board_generator
+	_check("campaign board set loaded from data", gen.board_count() >= 50,
+		"%d boards in %s" % [gen.board_count(), gen.BOARD_PATH])
+
+	# Validate EVERY board by actually spawning it. A malformed row anywhere in
+	# the set would otherwise only surface when a player reached that level.
+	var empty_boards: Array = []
+	var out_of_bounds: Array = []
+	var unnamed: Array = []
+	var min_bricks := 99999
+	var max_bricks := 0
+
+	for level in range(1, gen.board_count() + 1):
+		for child in game.bricks_container.get_children():
+			child.free()
+		var count: int = gen.create_board(level, game.bricks_container, game)
+		if count <= 0:
+			empty_boards.append(level)
+		min_bricks = mini(min_bricks, count)
+		max_bricks = maxi(max_bricks, count)
+		if gen.get_board_name(level).strip_edges().is_empty():
+			unnamed.append(level)
+		for b in game.bricks_container.get_children():
+			if b is Brick:
+				if b.position.x < 0.0 or b.position.x > 640.0 \
+						or b.position.y < 0.0 or b.position.y > 380.0:
+					if not out_of_bounds.has(level):
+						out_of_bounds.append(level)
+
+	_check("every board has destructible bricks", empty_boards.is_empty(),
+		"unwinnable levels: %s" % str(empty_boards))
+	_check("every board fits the playfield and clears the paddle",
+		out_of_bounds.is_empty(), "offending levels: %s" % str(out_of_bounds))
+	_check("every board is named", unnamed.is_empty(), "unnamed: %s" % str(unnamed))
+	_check("board sizes ramp sensibly", min_bricks >= 10 and max_bricks <= 120,
+		"min %d, max %d bricks" % [min_bricks, max_bricks])
+
+	# Restore level 1 for the tests that follow.
+	for child in game.bricks_container.get_children():
+		child.free()
+	game.current_level = 1
+	game.bricks_remaining = gen.create_board(1, game.bricks_container, game)
+	game.is_board_complete_flag = false
+	await get_tree().physics_frame
 
 # ---------------------------------------------------------------------- serve
 

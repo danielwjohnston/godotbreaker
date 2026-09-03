@@ -55,7 +55,7 @@ func complete_level(score: int):
 	campaign_high_score = max(campaign_high_score, score)
 
 	# Unlock next level
-	if current_level >= unlocked_levels and unlocked_levels < 12:
+	if current_level >= unlocked_levels and unlocked_levels < total_levels():
 		unlocked_levels = current_level + 1
 
 	# Auto-save progress
@@ -64,9 +64,12 @@ func complete_level(score: int):
 
 	level_complete.emit(current_level)
 
+func total_levels() -> int:
+	return board_generator.board_count() if board_generator else 1
+
 func get_level_name(level: int) -> String:
 	"""Get name of level from board generator."""
-	return "Level %d" % level
+	return board_generator.get_board_name(level) if board_generator else "Level %d" % level
 
 func get_level_stats(level: int) -> Dictionary:
 	"""Get stats for a specific level."""
@@ -76,7 +79,7 @@ func get_level_stats(level: int) -> Dictionary:
 
 func next_level():
 	"""Progress to next level."""
-	if current_level < 12:
+	if current_level < total_levels():
 		start_level(current_level + 1)
 	else:
 		# Campaign complete
