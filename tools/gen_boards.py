@@ -66,11 +66,25 @@ def p_diamond(rows):
     return g
 
 def p_fortress(rows):
+    """Walled compound with a breach.
+
+    A fully closed indestructible ring seals its interior: the ball can never
+    reach the bricks inside and the board becomes unwinnable. The top wall is
+    therefore opened, and the side walls are broken, so every interior brick is
+    reachable from outside.
+    """
     g = blank(rows)
     for y in range(rows):
         for x in range(W):
             edge = y in (0, rows - 1) or x in (0, W - 1)
             g[y][x] = "I" if edge else "S"
+    # Breach the top wall in the middle.
+    for x in range(W // 2 - 2, W // 2 + 2):
+        g[0][x] = " "
+    # And break both side walls so the interior is open from more than one line.
+    mid = rows // 2
+    g[mid][0] = " "
+    g[mid][W - 1] = " "
     return g
 
 def p_wings(rows):

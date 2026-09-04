@@ -222,9 +222,12 @@ func _physics_process(delta: float):
 				else:
 					collider.take_damage(1)
 				_register_impact()
-				# Step clear of the brick so the next sweep does not re-hit a
-				# multi-hit brick that survived the pass.
-				var step := Brick.BRICK_SIZE.length() * 0.5 + current_radius() + 1.0
+				# Step clear of the brick. This MUST fully exit the brick's
+				# expanded bounds: move_and_collide on a body that begins the
+				# sweep already overlapping performs depenetration and reports
+				# NO collision, so a short step makes the ball phase through the
+				# rest of the row destroying nothing.
+				var step := _exit_step(position, velocity.normalized(), collider.position)
 				position += velocity.normalized() * step
 				remaining = remaining.normalized() * maxf(remaining.length() - step, 0.0)
 				continue
@@ -251,6 +254,25 @@ func _physics_process(delta: float):
 		is_active = false
 		is_parked = false
 		ball_lost.emit(self)
+
+func _exit_step(from: Vector2, dir: Vector2, brick_pos: Vector2) -> float:
+	"""Distance along `dir` that fully clears a brick, ball radius included.
+
+	The previous constant was Brick.BRICK_SIZE.length() * 0.5 + r + 1 = 27.02 px.
+	Clearing a 38 px brick travelling horizontally needs 38 + 2r = 48 px, and
+	vertically 18 + 2r = 28 px, so the constant was short on BOTH axes and the
+	ball ended each pierce still inside the brick. Computed exactly instead:
+	the ray/AABB exit distance against the brick expanded by the ball radius.
+	"""
+	var half: Vector2 = Brick.BRICK_SIZE / 2.0 + Vector2.ONE * current_radius()
+	var t := 0.0
+	for axis in 2:
+		var d: float = dir[axis]
+		if absf(d) < 0.0001:
+			continue
+		var edge: float = brick_pos[axis] + (half[axis] if d > 0.0 else -half[axis])
+		t = maxf(t, (edge - from[axis]) / d)
+	return maxf(t, 0.0) + 1.0
 
 func _bounce(normal: Vector2):
 	velocity = _clamp_direction(velocity.bounce(normal)) * effective_speed()

@@ -51,6 +51,7 @@ func _ready():
 	_test_powerup_catalogue()
 	await _test_timed_powerup_effects()
 	await _test_board_powerups()
+	await _test_pierce_modes()
 	await _test_explosive_chain()
 	await _test_board_clear_advances_level()
 	await _test_level_warp()
@@ -173,6 +174,49 @@ func _test_board_populated():
 
 # ------------------------------------------------------------- full board set
 
+func _unreachable_bricks(board: Dictionary) -> int:
+	"""Flood-fill from outside the grid; only indestructible cells block.
+
+	Returns the number of destructible bricks the ball could never reach.
+	"""
+	var rows: Array = board.get("rows", [])
+	var h: int = rows.size()
+	if h == 0:
+		return 0
+	var w: int = BoardGenerator.GRID_COLS
+
+	# Pad by one cell so the fill can start strictly outside the grid.
+	var seen := {}
+	var queue: Array = [Vector2i(0, 0)]
+	seen[Vector2i(0, 0)] = true
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_back()
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var n: Vector2i = cur + d
+			if n.x < 0 or n.x > w + 1 or n.y < 0 or n.y > h + 1:
+				continue
+			if seen.has(n):
+				continue
+			var ch := " "
+			if n.y >= 1 and n.y <= h and n.x >= 1 and n.x <= w:
+				var line: String = rows[n.y - 1]
+				if n.x - 1 < line.length():
+					ch = line[n.x - 1]
+			if ch == "I":
+				continue
+			seen[n] = true
+			queue.append(n)
+
+	var unreachable := 0
+	for y in range(h):
+		var line: String = rows[y]
+		for x in range(mini(line.length(), w)):
+			var ch := line[x]
+			if ch == "S" or ch == "M" or ch == "E":
+				if not seen.has(Vector2i(x + 1, y + 1)):
+					unreachable += 1
+	return unreachable
+
 func _test_full_board_set():
 	print("[board set]  (every board, not just level 1)")
 	var gen = game.board_generator
@@ -211,6 +255,18 @@ func _test_full_board_set():
 	_check("every board is named", unnamed.is_empty(), "unnamed: %s" % str(unnamed))
 	_check("board sizes ramp sensibly", min_bricks >= 10 and max_bricks <= 120,
 		"min %d, max %d bricks" % [min_bricks, max_bricks])
+
+	# REACHABILITY. Counting destructible bricks is not enough: a closed ring of
+	# indestructible bricks seals its interior, so the board reports a healthy
+	# brick count while the ball can never touch any of them and the campaign
+	# dead-ends. Levels 7, 22 and 37 shipped exactly like that.
+	var sealed: Array = []
+	for level in range(1, gen.board_count() + 1):
+		var unreachable: int = _unreachable_bricks(gen.get_board_for_level(level))
+		if unreachable > 0:
+			sealed.append("%d(%d bricks)" % [level, unreachable])
+	_check("every destructible brick is reachable (no sealed boards)",
+		sealed.is_empty(), "sealed: %s" % str(sealed))
 
 	# Restore level 1 for the tests that follow.
 	for child in game.bricks_container.get_children():
@@ -387,18 +443,49 @@ func _test_paddle_resize_affects_collision():
 	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
 
 func _test_powerup_is_collectable():
-	print("[powerups]")
-	var PowerUpScript = load("res://scripts/powerup.gd")
-	var p = PowerUpScript.new()
-	game.playfield.add_child(p)
-	await get_tree().process_frame
-	var has_shape := false
-	for c in p.get_children():
-		if c is CollisionShape2D and c.shape != null:
-			has_shape = true
-	_check("powerup has a collision shape (else uncatchable)", has_shape)
-	_check("powerup has a drawable (else invisible)", _has_drawable_child(p))
-	p.queue_free()
+	print("[powerups: end-to-end catch]")
+	var PU = load("res://scripts/powerup.gd")
+
+	# This check used to assert only that a CollisionShape2D and a drawable
+	# existed. Disconnecting collection entirely -- making every capsule in the
+	# game uncatchable -- still left the suite green at 108/0, because nothing
+	# exercised the fall, the paddle overlap, the `collected` signal or the
+	# manager wiring. It now catches a real capsule with the real paddle.
+	game.powerup_manager.clear_all()
+	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+	game.paddle.target_x = 320.0
+	await get_tree().physics_frame
+
+	var lives_before: int = game.lives
+	var cap = PU.new()
+	cap.setup(PU.Type.EXTRA_LIFE)
+	cap.position = Vector2(game.paddle.position.x, game.paddle.position.y - 40.0)
+	cap.collected.connect(game.powerup_manager.activate_powerup)
+	game.playfield.add_child(cap)
+	await get_tree().physics_frame
+
+	_check("capsule has a collision shape", cap.find_children("*", "CollisionShape2D", true, false).size() > 0)
+	_check("capsule has a drawable", _has_drawable_child(cap))
+
+	var y_start: float = cap.position.y
+	var fell := false
+	var caught := false
+	for i in range(40):
+		await get_tree().physics_frame
+		if is_instance_valid(cap) and cap.position.y > y_start + 2.0:
+			fell = true
+		if not is_instance_valid(cap):
+			caught = true
+			break
+
+	_check("capsule actually falls", fell)
+	_check("paddle catches the capsule (it consumes itself)", caught)
+	_check("catching it applies the effect through the manager",
+		game.lives == lives_before + 1,
+		"lives %d -> %d (EXTRA_LIFE must fire)" % [lives_before, game.lives])
+
+	if is_instance_valid(cap):
+		cap.queue_free()
 
 func _test_multiball_spawns_real_balls():
 	print("[multiball]")
@@ -589,6 +676,64 @@ func _test_level_warp():
 	_check("level warp advances without clearing the board",
 		game.current_level == level0 + 1,
 		"level %d -> %d (had %d bricks left)" % [level0, game.current_level, remaining0])
+
+# ---------------------------------------------------------------- pierce modes
+
+func _test_pierce_modes():
+	print("[pierce]  (FireBall / Thru Brick must clear a whole row)")
+	var BrickCls = load("res://scripts/brick.gd")
+	game.powerup_manager.clear_all()
+	for b in _live_bricks():
+		b.queue_free()
+	game.bricks_remaining = 0
+	game.is_board_complete_flag = true
+	await get_tree().physics_frame
+
+	# A row of 8 bricks on the real 40px pitch, well clear of the paddle.
+	var made: Array = []
+	for i in range(8):
+		var br = BrickCls.new()
+		br.position = Vector2(140.0 + i * 40.0, 300.0)
+		game.bricks_container.add_child(br)
+		br.setup("standard", 1, 10, Color.RED)
+		made.append(br)
+	await get_tree().physics_frame
+
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.speed = 320.0
+	game.ball.speed_multiplier = 1.0
+	game.ball.radius_scale = 1.0
+	game.ball.pierce_mode = Ball.Pierce.FIRE
+	game.ball.position = Vector2(80.0, 300.0)
+	game.ball.velocity = Vector2(320.0, 0.0)
+
+	for i in range(90):
+		await get_tree().physics_frame
+		if game.ball.position.x > 620.0:
+			break
+
+	var survivors := 0
+	for br in made:
+		if is_instance_valid(br) and not br.is_destroyed:
+			survivors += 1
+	_check("FireBall destroys every brick it passes through", survivors == 0,
+		"%d of 8 bricks survived the pass" % survivors)
+	_check("piercing ball keeps travelling", game.ball.position.x > 500.0,
+		"ended at x=%.1f" % game.ball.position.x)
+
+	# Rebuild a real board. Leaving bricks_remaining at 0 makes the NEXT test's
+	# first brick destruction trip board completion early.
+	for br in made:
+		if is_instance_valid(br):
+			br.free()
+	for b in _live_bricks():
+		b.free()
+	game.ball.pierce_mode = Ball.Pierce.NONE
+	game.ball.is_active = false
+	game.bricks_remaining = game.board_generator.create_board(1, game.bricks_container, game)
+	game.is_board_complete_flag = false
+	await get_tree().physics_frame
 
 # ------------------------------------------------------- explosions & levels
 
