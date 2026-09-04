@@ -336,3 +336,48 @@ instead. Nothing below is adopted as OBSERVED without independent evidence.
 Ball crossing the 480px field in N frames gives px/frame directly, and capsule
 drops per bricks broken gives the drop rate. That is direct observation (§42) and
 needs nobody to read decompiled source.
+
+---
+
+# Addendum 2 — 2026-09-04: full-playthrough video description
+
+Source: a 50-board playthrough by an expert player. The description quotes the
+game's **own** in-game hints and cheat codes, which makes several of these
+primary rather than hearsay. I could not watch the video itself (no video
+analysis capability); everything below comes from the page text.
+
+## OBSERVED — the game's own documented hints and codes
+
+| Fact | Consequence for us |
+|---|---|
+| **"The faster the ball goes, the more points you get for bricks"** | Score scales with ball speed. Previously UNCERTAIN — now documented by the game itself. **We did not have this.** |
+| **"Grab all the extra power-up you can, they're worth points"** | Catching a capsule scores. **We awarded 0.** |
+| `P` pauses | We used ESC only. |
+| `F5` cycles in-game MIDI music, `F6` turns it off | Implies music is expected to be player-controllable. We have no music. |
+| Cheats: `Ctrl-F1` reset paddle · `Ctrl-F2` grab · `Ctrl-F3` shooting · `Ctrl-F4` expand | The original shipped a cheat/dev mode. Validates building one. |
+| `Ctrl-F1` at the title screen opens the **level editor** | Confirms boards are authored data with a first-party editor. |
+
+## REPORTED — expert player's own account
+
+| Fact | Consequence |
+|---|---|
+| **Board 45 has invisible bricks** that "make the ball bounce back down at an unexpected time and angle" | A **hidden brick** type — listed in §56 and entirely missing from our implementation. |
+| Full 50-board clear scored 150,500 | A benchmark to tune our scoring against. |
+| Level Warp costs "the value of the remaining bricks" | Warping forfeits score. Ours is pure upside. |
+| Falling Bricks is used *deliberately* for easier aiming | Not purely a hazard — it is situational, which fits the grey "mixed blessing" category. |
+| Shrink Paddle "can easily be confused with Expand Paddle" | The two capsules were deliberately similar-looking. Ours are colour-coded by category, which is arguably clearer than the original. |
+| FireBall + Thru Brick is the strongest combo | Both exist; the combination is not specially handled. |
+| Grab Paddle lets you hold max ball speed while still aiming | Only meaningful once scoring scales with speed. |
+
+## CORROBORATED — multiple independent commenters
+
+| Fact | Consequence |
+|---|---|
+| **Anti-stall lightning.** With one brick left and too much time elapsed, a rising electronic tone builds and the final brick is destroyed by lightning. Reported by the top comment and echoed in replies. Matches the shipped `Voltage.wav`. | A real anti-stall mechanic (§42 "anti-stall behaviour"). **We have none** — a lone unreachable brick stalls forever. |
+| Sound design is repeatedly singled out as exceptional, specifically that **each brick type has its own impact sound** matching its appearance | We play one generic brick sound regardless of type. |
+
+## Still needs actual frame-by-frame
+
+Ball speed in px/frame, paddle dimensions, capsule fall speed, drop rate, and
+power-up durations remain **UNCERTAIN**. None are in the description. Measuring
+them needs the video stepped frame by frame, or the original played directly.

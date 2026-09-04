@@ -21,6 +21,12 @@ const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
 
 const STARTING_LIVES := 3
 const BOARD_CLEAR_BONUS := 1000
+## "The faster the ball goes, the more points you get for bricks" -- the game's
+## own in-game hint. Brick value scales with how fast the ball was travelling.
+const SPEED_SCORE_MIN := 0.7
+const SPEED_SCORE_MAX := 2.2
+## "Grab all the extra power-up you can, they're worth points."
+const POWERUP_CATCH_SCORE := 100
 ## Tunable rather than const: difficulty tuning wants to move this, and tests
 ## need to isolate ball/brick collision from power-up chaos.
 var powerup_drop_chance: float = 0.15
@@ -237,7 +243,8 @@ func _input(event: InputEvent):
 
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
-			KEY_ESCAPE:
+			KEY_P, KEY_ESCAPE:
+				# P is the original's documented pause key; ESC also works.
 				# ESC toggles pause only. It previously ALSO fell through to
 				# get_tree().quit(), so pausing killed the game.
 				_toggle_pause()
@@ -493,8 +500,20 @@ func _live_bricks() -> Array:
 func _on_brick_damaged(_brick):
 	audio_manager.play_brick_damaged()
 
+func speed_score_multiplier() -> float:
+	"""Brick value scales with current ball speed, per the game's own hint.
+
+	This is what makes Grab Paddle and Fast Ball interesting: holding a fast ball
+	is worth more, and Grab lets you keep one while still aiming.
+	"""
+	if not is_instance_valid(ball):
+		return 1.0
+	var span: float = maxf(1.0, ball.max_speed - ball.min_speed)
+	var t: float = clampf((ball.effective_speed() - ball.min_speed) / span, 0.0, 1.0)
+	return lerpf(SPEED_SCORE_MIN, SPEED_SCORE_MAX, t)
+
 func _on_brick_destroyed(brick):
-	score += brick.points
+	score += int(round(brick.points * speed_score_multiplier()))
 	score_changed.emit(score)
 	# Only destructible bricks were ever counted (board_generator excludes
 	# indestructible ones), so only they may decrement the counter.
@@ -649,6 +668,10 @@ func _game_over():
 # ------------------------------------------------------------- power-up hooks
 
 func _on_powerup_activated(powerup_type: int, _duration: float):
+	# Catching any capsule scores, including a harmful one -- the risk of
+	# reaching for a red capsule is part of the trade.
+	score += POWERUP_CATCH_SCORE
+	score_changed.emit(score)
 	audio_manager.play_powerup_collect()
 	hud.show_message(_powerup_label(powerup_type), 1.4, _powerup_color(powerup_type))
 

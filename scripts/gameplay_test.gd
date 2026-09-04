@@ -83,6 +83,7 @@ func _ready():
 	await _test_pierce_modes()
 	await _test_every_powerup_has_an_effect()
 	await _test_paddle_english()
+	await _test_scoring_rules()
 	await _test_multiball_life_rule()
 	await _test_grab_aiming()
 	await _test_campaign_persistence()
@@ -887,6 +888,46 @@ func _test_paddle_english():
 		"%.1f vs %.1f" % [game.ball.velocity.length(), game.ball.effective_speed()])
 	game.ball.is_active = false
 	await get_tree().physics_frame
+
+# ------------------------------------------------------------- scoring rules
+
+func _test_scoring_rules():
+	print("[scoring]  (from the game's own hints: speed scales value; capsules score)")
+	await _reset_world_for_powerup_probe()
+
+	game.ball.speed = game.ball.min_speed
+	game.ball.speed_multiplier = 1.0
+	var slow_mult: float = game.speed_score_multiplier()
+	game.ball.speed = game.ball.max_speed
+	var fast_mult: float = game.speed_score_multiplier()
+	_check("a faster ball is worth more per brick", fast_mult > slow_mult * 1.5,
+		"slow x%.2f vs fast x%.2f" % [slow_mult, fast_mult])
+
+	# Same brick, two speeds, compare actual awarded score.
+	game.ball.speed = game.ball.min_speed
+	var s0: int = game.score
+	var b1 = _live_bricks()[0]
+	b1.take_damage(1)
+	await get_tree().physics_frame
+	var slow_gain: int = game.score - s0
+
+	game.ball.speed = game.ball.max_speed
+	var s1: int = game.score
+	var b2 = _live_bricks()[0]
+	b2.take_damage(1)
+	await get_tree().physics_frame
+	var fast_gain: int = game.score - s1
+	_check("destroying at speed awards more than at rest", fast_gain > slow_gain,
+		"%d vs %d points for the same brick" % [slow_gain, fast_gain])
+
+	# Catching a capsule scores, even a harmful one.
+	var before: int = game.score
+	game.powerup_manager.activate_powerup(load("res://scripts/powerup.gd").Type.SUPER_SHRINK)
+	await get_tree().physics_frame
+	_check("catching a capsule scores, even a bad one",
+		game.score >= before + game.POWERUP_CATCH_SCORE,
+		"%d -> %d (expected +%d)" % [before, game.score, game.POWERUP_CATCH_SCORE])
+	await _reset_world_for_powerup_probe()
 
 # ------------------------------------------------------- gauntlet regressions
 
