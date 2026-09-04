@@ -1,6 +1,14 @@
 #!/usr/bin/env python3
 """Generate every sound effect in audio/ from code.
 
+TONALITY: everything is pitched in G, an octave below where this started, and
+built from sine/triangle rather than square/saw. The first pass was bright,
+thin and MIDI-ish; this sits low and dark. Noise is low-passed hard and
+envelopes release slowly, for a duller, more physical impact.
+
+  G1  49.0   G2  98.0   Bb2 116.5   C3 130.8
+  D3 146.8   F3 174.6   G3 196.0    Bb3 233.1
+
 Originality note: DX-Ball's own .WAV files are copyrighted and are NOT used.
 This synthesises all effects from primitives (sine/square/noise + envelopes)
 with a fixed seed, so the audio is provably ours and reproducible:
@@ -15,6 +23,9 @@ import math, os, random, struct, wave
 SR = 22050
 random.seed(20260902)
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "audio")
+
+
+G1, G2, BB2, C3, D3, F3, G3, BB3, D4 = 49.0, 98.0, 116.5, 130.8, 146.8, 174.6, 196.0, 233.1, 293.7
 
 
 def env(i, n, attack=0.01, release=0.6):
@@ -40,6 +51,9 @@ def tone(freq0, freq1, dur, kind="sine", vol=0.5, attack=0.01, release=0.6):
             s = 1.0 if math.sin(phase) >= 0 else -1.0
         elif kind == "saw":
             s = 2.0 * ((phase / (2 * math.pi)) % 1.0) - 1.0
+        elif kind == "tri":
+            frac = (phase / (2 * math.pi)) % 1.0
+            s = 4.0 * abs(frac - 0.5) - 1.0
         else:  # noise
             s = random.uniform(-1.0, 1.0)
         out.append(s * vol * env(i, n, attack, release))
@@ -89,36 +103,43 @@ def write(name, samples):
 
 
 SOUNDS = {
-    # --- existing event set
-    "paddle_hit":      lambda: mix(tone(420, 620, 0.07, "square", 0.35, 0.005, 0.7)),
-    "wall_hit":        lambda: mix(tone(260, 220, 0.05, "square", 0.25, 0.005, 0.8)),
-    "brick_hit":       lambda: mix(tone(700, 520, 0.05, "square", 0.30, 0.004, 0.7),
-                                   noise(0.04, 0.10, 0.004, 0.9, 0.5)),
-    "brick_destroy":   lambda: mix(tone(880, 240, 0.16, "square", 0.32, 0.004, 0.6),
-                                   noise(0.14, 0.22, 0.004, 0.85, 0.35)),
-    "explosion":       lambda: mix(noise(0.42, 0.55, 0.004, 0.95, 0.72),
-                                   tone(150, 45, 0.42, "sine", 0.42, 0.004, 0.9)),
-    "powerup_spawn":   lambda: seq(tone(520, 660, 0.05, "sine", 0.22, 0.02, 0.5),
-                                   tone(660, 880, 0.06, "sine", 0.22, 0.02, 0.6)),
-    "powerup_collect": lambda: seq(tone(660, 660, 0.05, "square", 0.26, 0.01, 0.4),
-                                   tone(880, 880, 0.05, "square", 0.26, 0.01, 0.4),
-                                   tone(1320, 1320, 0.10, "square", 0.26, 0.01, 0.7)),
-    "life_lost":       lambda: mix(tone(440, 90, 0.55, "saw", 0.34, 0.01, 0.8)),
-    "board_complete":  lambda: seq(tone(523, 523, 0.10, "square", 0.26, 0.01, 0.4),
-                                   tone(659, 659, 0.10, "square", 0.26, 0.01, 0.4),
-                                   tone(784, 784, 0.10, "square", 0.26, 0.01, 0.4),
-                                   tone(1047, 1047, 0.26, "square", 0.30, 0.01, 0.7)),
-    "game_over":       lambda: seq(tone(392, 392, 0.18, "saw", 0.30, 0.02, 0.4),
-                                   tone(330, 330, 0.18, "saw", 0.30, 0.02, 0.4),
-                                   tone(262, 160, 0.60, "saw", 0.34, 0.02, 0.8)),
-    # --- gaps found by comparing against the original's event vocabulary
-    "gunfire":         lambda: mix(tone(1500, 420, 0.07, "square", 0.24, 0.002, 0.85),
-                                   noise(0.05, 0.10, 0.002, 0.9, 0.3)),
-    "zap":             lambda: mix(tone(120, 120, 0.28, "square", 0.20, 0.004, 0.6),
-                                   tone(1900, 300, 0.28, "saw", 0.22, 0.004, 0.7),
-                                   noise(0.26, 0.16, 0.004, 0.8, 0.15)),
-    "paddle_explode":  lambda: mix(noise(0.50, 0.50, 0.003, 0.95, 0.65),
-                                   tone(220, 40, 0.50, "saw", 0.40, 0.003, 0.9)),
+    # --- impacts: low, short, dull
+    "paddle_hit":      lambda: mix(tone(G2, G2 * 1.18, 0.10, "tri", 0.42, 0.004, 0.85),
+                                   tone(G1, G1, 0.10, "sine", 0.30, 0.004, 0.9)),
+    "wall_hit":        lambda: mix(tone(G1 * 1.5, G1 * 1.34, 0.09, "tri", 0.30, 0.004, 0.9),
+                                   noise(0.05, 0.05, 0.004, 0.95, 0.86)),
+    "brick_hit":       lambda: mix(tone(C3, BB2, 0.08, "tri", 0.30, 0.003, 0.85),
+                                   noise(0.05, 0.09, 0.003, 0.92, 0.80)),
+    "brick_destroy":   lambda: mix(tone(G3, G2, 0.26, "tri", 0.34, 0.004, 0.8),
+                                   tone(G2, G1, 0.26, "sine", 0.26, 0.004, 0.85),
+                                   noise(0.20, 0.16, 0.003, 0.9, 0.74)),
+    "explosion":       lambda: mix(noise(0.62, 0.46, 0.004, 0.96, 0.90),
+                                   tone(G1, G1 * 0.62, 0.62, "sine", 0.52, 0.004, 0.95),
+                                   tone(G2, G1, 0.34, "tri", 0.20, 0.004, 0.9)),
+    # --- capsules: a soft G-minor rise; the catch resolves it
+    "powerup_spawn":   lambda: seq(tone(G2, BB2, 0.09, "sine", 0.24, 0.03, 0.7),
+                                   tone(BB2, D3, 0.10, "sine", 0.24, 0.03, 0.75)),
+    "powerup_collect": lambda: seq(tone(G2, G2, 0.08, "tri", 0.28, 0.02, 0.5),
+                                   tone(BB2, BB2, 0.08, "tri", 0.28, 0.02, 0.5),
+                                   tone(D3, D3, 0.20, "tri", 0.30, 0.02, 0.8)),
+    # --- loss: a slow fall to the sub
+    "life_lost":       lambda: mix(tone(G2, G1, 0.85, "tri", 0.34, 0.02, 0.9),
+                                   tone(G1, G1 * 0.75, 0.85, "sine", 0.24, 0.02, 0.95)),
+    "board_complete":  lambda: seq(tone(G2, G2, 0.13, "tri", 0.28, 0.02, 0.5),
+                                   tone(BB2, BB2, 0.13, "tri", 0.28, 0.02, 0.5),
+                                   tone(D3, D3, 0.13, "tri", 0.28, 0.02, 0.5),
+                                   tone(G3, G3, 0.42, "tri", 0.32, 0.02, 0.85)),
+    "game_over":       lambda: seq(tone(D3, D3, 0.26, "tri", 0.30, 0.03, 0.5),
+                                   tone(BB2, BB2, 0.26, "tri", 0.30, 0.03, 0.5),
+                                   tone(G2, G1, 1.05, "tri", 0.34, 0.03, 0.92)),
+    # --- weapons and hazards
+    "gunfire":         lambda: mix(tone(D4, G2, 0.09, "tri", 0.24, 0.002, 0.9),
+                                   noise(0.06, 0.08, 0.002, 0.94, 0.82)),
+    "zap":             lambda: mix(tone(G1, G1, 0.40, "sine", 0.34, 0.004, 0.85),
+                                   tone(G3, G2, 0.40, "tri", 0.20, 0.004, 0.9),
+                                   noise(0.36, 0.14, 0.004, 0.9, 0.70)),
+    "paddle_explode":  lambda: mix(noise(0.75, 0.44, 0.003, 0.97, 0.90),
+                                   tone(G2, G1 * 0.62, 0.75, "sine", 0.50, 0.003, 0.96)),
 }
 
 if __name__ == "__main__":

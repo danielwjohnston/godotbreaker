@@ -16,6 +16,7 @@ const GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
 const HighScoresScript = preload("res://scripts/high_scores.gd")
 const MainMenuScript = preload("res://scripts/main_menu.gd")
 const DevConsoleScript = preload("res://scripts/dev_console.gd")
+const LightningScript = preload("res://scripts/lightning.gd")
 const BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
 const BoardGeneratorScript = preload("res://scripts/board_generator.gd")
 const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
@@ -28,6 +29,10 @@ const SPEED_SCORE_MIN := 0.7
 const SPEED_SCORE_MAX := 2.2
 ## "Grab all the extra power-up you can, they're worth points."
 const POWERUP_CATCH_SCORE := 100
+## Anti-stall. If no brick has been destroyed for this long, lightning takes one.
+## A board with one unreachable brick would otherwise never end.
+const STALL_TIMEOUT := 18.0
+const STALL_REPEAT := 5.0
 ## Tunable rather than const: difficulty tuning wants to move this, and tests
 ## need to isolate ball/brick collision from power-up chaos.
 var powerup_drop_chance: float = 0.15
@@ -89,6 +94,7 @@ var awaiting_menu: bool = false
 var _swallow_click_frames: int = 0
 
 var falling_bricks_active: bool = false
+var _stall_timer: float = 0.0
 var _explosion_queue: Array = []
 var _resolving_explosions: bool = false
 
@@ -340,6 +346,8 @@ func _physics_process(_delta: float):
 		for brick in _live_bricks():
 			brick.position.y += FALLING_BRICKS_SPEED * _delta
 
+	_tick_stall_timer(_delta)
+
 func dev_next_level():
 	"""Skip to the next board without clearing it."""
 	powerup_manager.clear_all()
@@ -354,6 +362,38 @@ func dev_clear_board():
 	for b in _live_bricks():
 		if not b.is_indestructible():
 			b.destroy()
+
+func _tick_stall_timer(delta: float):
+	"""Strike a brick with lightning if the board has gone too long untouched."""
+	if awaiting_menu or is_game_over or is_board_complete_flag:
+		return
+	if not is_instance_valid(ball) or not ball.is_active:
+		_stall_timer = 0.0
+		return
+	if bricks_remaining <= 0:
+		return
+
+	_stall_timer += delta
+	if _stall_timer < STALL_TIMEOUT:
+		return
+	_stall_timer = STALL_TIMEOUT - STALL_REPEAT   # strike again if it keeps dragging
+
+	# Take the lowest brick: it is the one the ball is least likely to reach.
+	var victim = null
+	for b in _live_bricks():
+		if b.is_indestructible():
+			continue
+		if victim == null or b.position.y > victim.position.y:
+			victim = b
+	if victim == null:
+		return
+
+	var bolt = LightningScript.new()
+	playfield.add_child(bolt)
+	bolt.strike(victim.position, rng)
+	audio_manager.play_zap()
+	shake_screen(4.0)
+	victim.destroy()
 
 func grant_extra_life():
 	lives += 1
@@ -548,6 +588,7 @@ func speed_score_multiplier() -> float:
 	return lerpf(SPEED_SCORE_MIN, SPEED_SCORE_MAX, t)
 
 func _on_brick_destroyed(brick):
+	_stall_timer = 0.0
 	score += int(round(brick.points * speed_score_multiplier()))
 	score_changed.emit(score)
 	# Only destructible bricks were ever counted (board_generator excludes
@@ -662,6 +703,9 @@ func _board_complete():
 	if is_board_complete_flag:
 		return
 	is_board_complete_flag = true
+	# Token: if another transition advances the level while this one is waiting,
+	# this one is stale and must not advance it a second time.
+	var level_at_start: int = current_level
 
 	ball.is_active = false
 	score += BOARD_CLEAR_BONUS
@@ -680,12 +724,17 @@ func _board_complete():
 	# transition must not advance the level a second time.
 	if not is_board_complete_flag:
 		return
+	if current_level != level_at_start:
+		return
 
 	powerup_manager.clear_all()
+	# SINGLE SOURCE OF TRUTH. This used to increment Game.current_level, then ask
+	# campaign_manager.next_level() to advance ITS OWN counter, then read that
+	# back -- two increments from two counters that drift apart. Levels jumped by
+	# two. Game owns the level; the manager is told which one to start.
 	current_level += 1
 	if use_campaign_mode and campaign_manager:
-		campaign_manager.next_level()
-		current_level = campaign_manager.current_level
+		campaign_manager.start_level(current_level)
 
 	build_board()
 	reset_ball()

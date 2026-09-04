@@ -84,6 +84,7 @@ func _ready():
 	await _test_every_powerup_has_an_effect()
 	await _test_paddle_english()
 	await _test_scoring_rules()
+	await _test_antistall_lightning()
 	await _test_multiball_life_rule()
 	await _test_grab_aiming()
 	await _test_campaign_persistence()
@@ -897,6 +898,40 @@ func _test_paddle_english():
 		"%.1f vs %.1f" % [game.ball.velocity.length(), game.ball.effective_speed()])
 	game.ball.is_active = false
 	await get_tree().physics_frame
+
+# ----------------------------------------------------------- anti-stall
+
+func _test_antistall_lightning():
+	print("[anti-stall]  (a board with one unreachable brick must not hang forever)")
+	await _reset_world_for_powerup_probe()
+	# Leave a single brick, parked somewhere the ball will not reach.
+	var keep = null
+	for b in _live_bricks():
+		if keep == null:
+			keep = b
+		else:
+			b.free()
+	game.bricks_remaining = 1
+	keep.position = Vector2(60, 90)
+	# Ball bouncing harmlessly, nowhere near it.
+	game.ball.position = Vector2(560, 300)
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.velocity = Vector2(0, -320)
+	await get_tree().physics_frame
+
+	_check("no strike before the timeout",
+		game.bricks_remaining == 1 and is_instance_valid(keep))
+
+	# Advance past the stall timeout without waiting in real time.
+	game._stall_timer = game.STALL_TIMEOUT - 0.05
+	await _run_frames(12)
+
+	_check("lightning destroys a stalled board's last brick",
+		game.bricks_remaining <= 0 or not is_instance_valid(keep),
+		"remaining=%d" % game.bricks_remaining)
+	await _run_frames(120)
+	await _reset_world_for_powerup_probe()
 
 # ------------------------------------------------------------- scoring rules
 
