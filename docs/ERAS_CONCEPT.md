@@ -22,6 +22,28 @@ passes *through* the game being honoured at the exact midpoint, then keeps
 going. Everything before it is where the genre came from; everything after is
 where it went. That is the whole idea in one sentence, and it is free.
 
+## They are chapters, and that is the point
+
+Framing these as **chapters** rather than skins is the more useful idea, because
+it buys structural things a palette swap does not:
+
+- **Fifty boards currently have no shape.** Board 12 and board 38 differ in
+  layout and nothing else. Chapters give the run an arc, and give the player a
+  sense of *where they are* in it.
+- **Breathing points.** A title card between chapters is a natural rest, an
+  obvious save point, and the place to show chapter score and lives remaining.
+- **It gives the campaign an ENDING.** This is not hypothetical: `D-040` is an
+  open defect — clearing board 50 currently re-serves board 50 forever. Finishing
+  a final chapter is a real ending with a natural credits beat, so the chapter
+  structure and the missing-ending bug resolve into the same piece of work.
+- **The level-select screen becomes a chapter-select**, which is a far better
+  interface than a 50-cell grid, and that screen already exists (unwired).
+- **Difficulty can reset per chapter.** Each chapter re-teaches with its own
+  vocabulary instead of the current single unbroken ramp across all 50.
+- **It is a reason to keep playing.** "One more board" is weak. "I want to see
+  what the next chapter looks like" is the thing that actually pulls people
+  through a 50-board game.
+
 ## The five eras
 
 | Lv | Era | Look | Mechanics available | Sound |
