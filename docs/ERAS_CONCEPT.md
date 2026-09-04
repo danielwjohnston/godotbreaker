@@ -142,6 +142,63 @@ any of the chapter work — because it also answers balance questions we current
 guess at: which capsules do players actually want? Is Falling Bricks read as a
 hazard or a tool? Is the drop rate right?
 
+## The roadmap this implies — and its prerequisite
+
+A play profile that correlates outcomes against **board features** is stronger
+than one that only counts capsule catches. Capsule preference is what a player
+reaches for; feature correlation is what actually hurts them, which they may not
+themselves know.
+
+Features computable for free from the existing ASCII board data:
+% indestructible, % multi-hit, % explosive, fill density, field depth, largest
+open channel, pocket count. Outcomes to correlate: lives lost on that board,
+time to clear, bricks per minute, and — the strongest single signal — whether
+the player **used Level Warp to skip it**, which is explicit avoidance.
+
+### Measured 2026-09-04: the content cannot support this yet
+
+    % indestructible across all 50 boards
+      0%      26 boards
+      1-14%   21 boards
+      15-29%   0 boards      <-- nothing here at all
+      30%+     3 boards      <-- and all three are the same pattern
+
+`apply_palette()` only places `I` on the bottom row every fifth column, so a
+board is either ~0% indestructible or (for Stronghold) 44%. There is no middle,
+and the entire high band is one archetype repeated three times.
+
+**Three samples of one pattern cannot profile a player.** The variance the
+profile would learn from does not exist. Depth is similarly lopsided: 21 of 50
+boards are the maximum 8 rows.
+
+Better distributed already: multi-hit appears on 41/50 boards, explosive on
+38/50, and fill density spans 24–96 cells.
+
+### Order of work
+
+1. **Board variety.** Spread indestructible content across a real range and
+   break the single-archetype dependency. Without this, steps 2 and 3 learn
+   nothing. This is also the cheapest step — it is generator parameters.
+2. **Play profile.** Per-capsule catch rates plus per-feature outcome buckets,
+   persisted with the campaign save. Small, and it immediately answers balance
+   questions currently settled by argument: is 15% the right drop rate, is
+   Falling Bricks read as hazard or tool, which capsules do players ignore.
+3. **Chapters.** The five eras, with a title card and a chapter-select. Resolves
+   D-040 by giving the campaign an ending.
+4. **Chapter 51.** The generated finale, driven by the profile from step 2.
+
+Steps 1 and 2 are worth doing **regardless of whether chapters ever happen** —
+one fixes a real content weakness, the other replaces guesswork with data.
+
+### A caution on thin data
+
+Even with better variety, a single playthrough is ~50 boards. Bucketed by
+feature that is a handful of samples per bucket, and two unlucky deaths will
+look like a preference. The profile must degrade gracefully: fall back to
+neutral when a bucket is thin, and accumulate across playthroughs rather than
+judging from one. A finale that over-fits to noise will feel arbitrary rather
+than personal, which is the exact opposite of the intent.
+
 ## Set pieces, separate from eras
 
 The falling-blocks idea is a **set piece**, not an era — one board where the
