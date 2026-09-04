@@ -9,7 +9,8 @@ class_name Paddle
 
 const DEFAULT_WIDTH := 60.0
 const PADDLE_HEIGHT := 10.0
-const PLAYFIELD_WIDTH := 640.0
+const PlayfieldCfg = preload("res://scripts/playfield.gd")
+const PLAYFIELD_WIDTH := PlayfieldCfg.SIZE.x
 const PADDLE_COLOR := Color(0.85, 0.88, 0.95)
 const GUN_COLOR := Color(1.0, 0.72, 0.3)
 const FIRE_COOLDOWN := 0.14

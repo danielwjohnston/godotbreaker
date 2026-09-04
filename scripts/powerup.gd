@@ -20,7 +20,9 @@ enum Type {
 
 const CAPSULE_SIZE := Vector2(30, 17)
 const FALL_SPEED := 130.0
-const DESPAWN_Y := 500.0  # just past the 480px playfield floor
+const PlayfieldCfg = preload("res://scripts/playfield.gd")
+## Just past the floor, wherever the floor is.
+const DESPAWN_Y := PlayfieldCfg.SIZE.y + 20.0
 
 ## The original signalled a capsule's nature by colour, per its README:
 ##   "Catch blue bonuses for good options, red ones for bad options, and

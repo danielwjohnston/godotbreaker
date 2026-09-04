@@ -4,7 +4,8 @@ class_name GameOverScreen
 ## Game-over presentation: final score, initials entry when the run places, and
 ## the persistent top-10 table.
 
-const VIEWPORT := Vector2(640, 480)
+const PlayfieldCfg = preload("res://scripts/playfield.gd")
+var VIEWPORT: Vector2 = PlayfieldCfg.SIZE
 # Preload rather than referencing the class_name: a newly added script's
 # class_name is not resolvable until Godot rescans.
 const HighScoresScript = preload("res://scripts/high_scores.gd")
@@ -24,6 +25,7 @@ var _initials: String = ""
 signal name_submitted(player_name: String, rank: int)
 
 func _ready():
+	VIEWPORT = get_viewport().get_visible_rect().size
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 

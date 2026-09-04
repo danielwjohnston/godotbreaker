@@ -11,7 +11,8 @@ class_name Ball
 ## direction is re-clamped so the ball can never settle into a near-horizontal
 ## rally it cannot escape.
 
-const PLAYFIELD := Rect2(0, 0, 640, 480)
+const PlayfieldCfg = preload("res://scripts/playfield.gd")
+const PLAYFIELD := Rect2(Vector2.ZERO, PlayfieldCfg.SIZE)
 const RADIUS := 5.0
 ## Two-tone checkered ball, after the classic arcade look. Drawn from generated
 ## geometry -- no reference artwork is copied.
@@ -96,7 +97,7 @@ func current_radius() -> float:
 var is_primary: bool = true
 var collision_count: int = 0
 
-var loss_threshold: float = PLAYFIELD.size.y + 20.0
+var loss_threshold: float = PlayfieldCfg.loss_threshold()
 
 signal ball_lost(ball)
 signal brick_hit(brick)

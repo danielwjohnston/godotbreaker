@@ -17,6 +17,8 @@ const HighScoresScript = preload("res://scripts/high_scores.gd")
 const MainMenuScript = preload("res://scripts/main_menu.gd")
 const DevConsoleScript = preload("res://scripts/dev_console.gd")
 const LightningScript = preload("res://scripts/lightning.gd")
+const SurroundScript = preload("res://scripts/surround.gd")
+const PlayfieldCfg = preload("res://scripts/playfield.gd")
 const BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
 const BoardGeneratorScript = preload("res://scripts/board_generator.gd")
 const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
@@ -120,6 +122,14 @@ func _ready():
 
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	playfield.process_mode = Node.PROCESS_MODE_PAUSABLE
+
+	# Centre the logical playfield in whatever viewport we actually got, and
+	# frame the leftover space rather than leaving it bare.
+	_centre_playfield()
+	get_viewport().size_changed.connect(_centre_playfield)
+	var surround = SurroundScript.new()
+	add_child(surround)
+	move_child(surround, 0)
 
 	camera = Camera2D.new()
 	camera.anchor_mode = Camera2D.ANCHOR_MODE_FIXED_TOP_LEFT
@@ -229,6 +239,10 @@ func _on_menu_arcade():
 	build_board()
 	reset_ball()
 	_close_menu()
+
+func _centre_playfield():
+	var vp: Vector2 = get_viewport().get_visible_rect().size
+	playfield.position = PlayfieldCfg.origin_in(vp)
 
 func _connect_primary_ball(b):
 	b.is_primary = true

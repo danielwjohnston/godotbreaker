@@ -10,7 +10,8 @@ class_name DevConsole
 ## triggered on demand instead of waited for.
 
 const PowerUpScript = preload("res://scripts/powerup.gd")
-const VIEWPORT := Vector2(640, 480)
+const PlayfieldCfg = preload("res://scripts/playfield.gd")
+var VIEWPORT: Vector2 = PlayfieldCfg.SIZE
 
 var game
 var is_open: bool = false
@@ -24,6 +25,7 @@ var _toast: Label
 var _toast_timer: float = 0.0
 
 func _ready():
+	VIEWPORT = get_viewport().get_visible_rect().size
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	visible = false
