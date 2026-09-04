@@ -83,6 +83,65 @@ Our renderer is `ColorRect` and `Polygon2D`. That constrains what is cheap.
 - **Per-era sprite work.** The real cost. Five distinct visual identities is an
   artist's job, not a shader's.
 
+## Chapter 51 — the future
+
+Chapters 1–5 recreate authored eras. **The future cannot be authored, so it is
+generated.** The form matches the content, and it makes the finale the one board
+no walkthrough can spoil.
+
+At the threshold the player chooses:
+
+| | **FRIENDLY** | **ADVERSARY** |
+|---|---|---|
+| Drops | the capsules you actually chase | the capsules you actually avoid |
+| Board | tuned toward how you play | tuned against how you play |
+| Scoring | normal | multiplied — it has to be worth choosing |
+
+The sharp version of this is **not** "friendly = good capsules, adversary = bad
+capsules". It is **revealed preference**: the game has watched which capsules you
+caught and which you let fall for fifty boards.
+
+- FRIENDLY drops what you demonstrably chase. If you always go for Grab and
+  FireBall, the future hands you Grab and FireBall.
+- ADVERSARY drops what you demonstrably dodge — *your* avoided set, not a generic
+  hazard list. For a player who never takes Fast Ball, the future is fast. For a
+  player who hoards Extra Life, it stops giving them.
+
+That is far more pointed than a fixed "hard mode", and it is different for every
+player without anyone authoring a variant.
+
+### The design risk, stated plainly
+
+"Adversary punishes you with only kills and smalls and lose-a-life" as literally
+described is not a game, it is a losing screen. If there is no counterplay the
+choice is a trap, nobody picks it twice, and the finale becomes a joke rather
+than a gauntlet.
+
+It needs to be **hard but winnable**. Options, cheapest first:
+- Fewer bricks, so the board is short even while conditions are hostile.
+- Hazards drop at a *rate*, not exclusively — the good stuff is rare, not absent.
+- One guaranteed lifeline mid-board, so there is a comeback to play toward.
+- Score multiplier large enough that clearing it is the real high score.
+
+The feeling to aim for is "I chose this and I can beat it", not "I was punished
+for curiosity".
+
+### What it needs that we do not have
+
+Everything else is in place — `droppable_now()` is already a state-filtered pool
+(making it *weighted* is small), `board_generator` already spawns from data, and
+`campaign_persistence` already writes a save.
+
+The missing piece is **a play profile**: per-capsule-type counts of spawned,
+caught, and let-fall. Catch rate per type is the whole signal.
+
+That is one dictionary, incremented in two places already wired
+(`_on_powerup_activated` for catches, capsule despawn for misses), persisted
+alongside the campaign save. It is cheap, and it is worth building **before**
+any of the chapter work — because it also answers balance questions we currently
+guess at: which capsules do players actually want? Is Falling Bricks read as a
+hazard or a tool? Is the drop rate right?
+
 ## Set pieces, separate from eras
 
 The falling-blocks idea is a **set piece**, not an era — one board where the
