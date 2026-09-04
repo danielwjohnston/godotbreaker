@@ -199,6 +199,70 @@ neutral when a bucket is thin, and accumulate across playthroughs rather than
 judging from one. A finale that over-fits to noise will feel arbitrary rather
 than personal, which is the exact opposite of the intent.
 
+## Boards as skill tests, not difficulty ratings
+
+The stronger frame: a board is not "hard" or "easy", it **asks a specific
+question**. Difficulty is a by-product of which question, and of how well this
+player answers that kind.
+
+Right now our 50 boards vary by *pattern* and *palette* but test one skill —
+track the ball, position the paddle. A player good at board 3 is good at board
+38. Geometry changes; the demand does not.
+
+### A working taxonomy of what a breakout game can actually test
+
+| Skill | The question the board asks | How a board asks it |
+|---|---|---|
+| **Angle control** | can you put the ball *there*? | a narrow channel, or bricks only reachable off a steep return |
+| **Restraint** | can you decline? | hazards outnumbering bonuses in the drop pool |
+| **Prediction** | can you play what you cannot see? | invisible bricks (the original's board 45) |
+| **Precision under constraint** | can you play small? | a board that opens with Super Shrink |
+| **Target prioritisation** | do you hit the *right* brick first? | explosive clusters where order changes the cascade |
+| **Multiball management** | can you track three? | layouts that pay off splitting |
+| **Speed tolerance** | can you keep up? | a board that ramps and never lets the ball slow |
+| **Triage under pressure** | what do you abandon? | a descending field |
+| **Recovery** | how do you play *after* it goes wrong? | measured after a life is lost, not designed for |
+| **Denial** | can you *not* clear something? | leaving a brick to farm capsules — expert behaviour the reference playthrough describes |
+
+### Why this fixes the thin-data problem
+
+Earlier this document warns that ~50 boards bucketed by feature gives a handful
+of samples per bucket, so two unlucky deaths look like a preference.
+
+Skill-based boards dissolve that. A death is **one** sample per board; a skill is
+sampled continuously *within* one:
+
+- **Angle control** — every paddle return: did it travel toward remaining
+  bricks, or into empty space?
+- **Restraint** — every capsule that falls: caught, declined, or missed while
+  reaching?
+- **Prediction** — every invisible-brick contact: was the paddle already moving
+  the right way before the bounce resolved?
+- **Triage** — every descending field: which bricks got cleared first?
+
+Hundreds of samples per playthrough instead of fifty. That is the difference
+between a profile that knows you and one that over-fits to a bad night.
+
+### What it costs
+
+Board authoring stops being layout and becomes **intent**. Every board needs a
+declared question, and the generator needs to know how to pose each one. That is
+real work, and it is the honest reason this is a sketch rather than a plan.
+
+The compensation: a procedural board becomes *specifiable*. "Generate a board
+that tests angle control at medium difficulty" is a tractable instruction. "Generate
+a fun board" is not.
+
+### And it sharpens chapter 51
+
+Friendly and adversary stop being capsule lists and become skill selections:
+
+- **FRIENDLY** — the finale asks the questions you answer best.
+- **ADVERSARY** — it asks the ones you answer worst.
+
+That is a far better final beat than "bad capsules fall". The game says: *this
+is the thing you never learned* — and then gives you one board to prove it wrong.
+
 ## Set pieces, separate from eras
 
 The falling-blocks idea is a **set piece**, not an era — one board where the
