@@ -66,6 +66,8 @@ var current_level: int = 1
 var use_campaign_mode: bool = true
 
 var rng := RandomNumberGenerator.new()
+## The seed this run used. Worth surfacing later so a good run can be replayed.
+var run_seed: int = 0
 var board_generator
 var campaign_manager
 var audio_manager
@@ -104,7 +106,17 @@ signal level_changed(level: int)
 signal game_over
 
 func _ready():
-	rng.seed = hash("DXBALL")
+	# Runs must differ. A fixed seed meant every playthrough dropped the same
+	# capsules in the same order on the same boards -- the game contributed no
+	# variability at all, only the player did.
+	#
+	# Determinism is still required for the test suite (Stage 5), so headless
+	# runs stay seeded. Headless is exactly and only the harness.
+	if OS.has_feature("headless"):
+		rng.seed = hash("DXBALL")
+	else:
+		rng.randomize()
+	run_seed = rng.seed
 
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	playfield.process_mode = Node.PROCESS_MODE_PAUSABLE
