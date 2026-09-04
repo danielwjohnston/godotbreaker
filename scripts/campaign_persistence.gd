@@ -54,7 +54,13 @@ func load_campaign(campaign_manager) -> bool:
 	campaign_manager.current_level = data.get("current_level", 1)
 	campaign_manager.unlocked_levels = data.get("unlocked_levels", 1)
 	campaign_manager.campaign_high_score = data.get("campaign_high_score", 0)
-	campaign_manager.level_stats = data.get("level_stats", {})
+	# JSON object keys are STRINGS. Assigning them straight back left the manager
+	# doing int lookups against string keys: every `if level in level_stats` missed,
+	# attempt counts reset to 0 each session and the dict accumulated both "1" and 1.
+	var raw_stats: Dictionary = data.get("level_stats", {})
+	campaign_manager.level_stats = {}
+	for k in raw_stats.keys():
+		campaign_manager.level_stats[int(k)] = raw_stats[k]
 
 	print("Campaign loaded: Level %d, %d levels unlocked, high score: %d" % [
 		campaign_manager.current_level,

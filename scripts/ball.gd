@@ -56,6 +56,11 @@ var is_parked: bool = false
 var pierce_mode: int = Pierce.NONE
 ## Grab Paddle: the ball sticks to the paddle on contact so the player can aim.
 var grab_enabled: bool = false
+## Where on the paddle the ball is held, as an offset from the paddle centre.
+## rest_on_paddle used to assign position.x = paddle.position.x outright, so a
+## grabbed ball snapped to the middle and every release fired straight up --
+## Grab Paddle had no aiming at all, which is its entire purpose.
+var park_offset_x: float = 0.0
 var radius_scale: float = 1.0: set = _set_radius_scale
 
 var _shape: CircleShape2D
@@ -135,6 +140,7 @@ func reset_position(paddle_x: float):
 	"""Park the ball, inactive, awaiting launch."""
 	is_active = false
 	is_parked = true
+	park_offset_x = 0.0          # a fresh serve starts centred
 	velocity = Vector2.ZERO
 	speed = min_speed
 	collision_count = 0
@@ -148,7 +154,10 @@ func rest_on_paddle(paddle) -> void:
 	launching left the ball stranded where it spawned.
 	"""
 	var half_w: float = paddle.paddle_width / 2.0
-	position.x = clampf(paddle.position.x, half_w, PLAYFIELD.size.x - half_w)
+	# Carry the ball along with the paddle at the offset it was caught at.
+	var offset := clampf(park_offset_x, -half_w, half_w)
+	position.x = clampf(paddle.position.x + offset, current_radius(),
+		PLAYFIELD.size.x - current_radius())
 	position.y = paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - current_radius() - 1.0
 
 func launch(paddle_x: float):
@@ -210,6 +219,8 @@ func _physics_process(delta: float):
 		if collider is Paddle:
 			paddle_hit.emit(collider.position.x)
 			if grab_enabled:
+				# Hold the ball WHERE IT LANDED so the paddle can aim the release.
+				park_offset_x = position.x - collider.position.x
 				# Grab Paddle: hold the ball so the player can aim the next serve.
 				velocity = Vector2.ZERO
 				is_active = false

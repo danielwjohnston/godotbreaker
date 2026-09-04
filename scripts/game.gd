@@ -73,6 +73,10 @@ var high_scores
 var main_menu
 ## True while the title menu is up: gameplay input is suspended.
 var awaiting_menu: bool = false
+## Frames left during which mouse buttons are ignored after the menu closes.
+## The click that dismissed the menu could otherwise arrive a frame later and
+## serve the ball -- which made the verification suite non-deterministic.
+var _swallow_click_frames: int = 0
 
 var falling_bricks_active: bool = false
 var _explosion_queue: Array = []
@@ -156,6 +160,7 @@ func _close_menu():
 		main_menu.visible = false
 	if hud:
 		hud.visible = true
+	_swallow_click_frames = 3
 	get_tree().paused = false
 
 func _on_menu_new_campaign():
@@ -211,7 +216,7 @@ func _input(event: InputEvent):
 	# requiring a reach to the keyboard to start each ball broke the flow.
 	if event is InputEventMouseButton and event.pressed \
 			and event.button_index == MOUSE_BUTTON_LEFT:
-		if get_tree().paused:
+		if get_tree().paused or _swallow_click_frames > 0:
 			return
 		if is_game_over:
 			get_tree().reload_current_scene()
@@ -585,6 +590,9 @@ func shake_screen(intensity: float = 5.0):
 	shake_intensity = maxf(shake_intensity, intensity)
 
 func _process(delta):
+	if _swallow_click_frames > 0:
+		_swallow_click_frames -= 1
+
 	if shake_intensity > 0.0:
 		shake_intensity = move_toward(shake_intensity, 0.0, shake_decay * delta * maxf(shake_intensity, 1.0))
 		if shake_intensity < 0.1:

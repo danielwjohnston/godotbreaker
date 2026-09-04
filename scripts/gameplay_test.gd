@@ -52,6 +52,9 @@ func _ready():
 	await _test_timed_powerup_effects()
 	await _test_board_powerups()
 	await _test_pierce_modes()
+	await _test_multiball_life_rule()
+	await _test_grab_aiming()
+	await _test_campaign_persistence()
 	await _test_zap_respects_indestructible()
 	await _test_grabbed_extra_ball()
 	await _test_explosive_chain()
@@ -700,6 +703,119 @@ func _test_level_warp():
 		"level %d -> %d (had %d bricks left)" % [level0, game.current_level, remaining0])
 
 # ------------------------------------------------------- gauntlet regressions
+
+func _test_multiball_life_rule():
+	print("[multiball life rule]  (the documented invariant -- previously ZERO coverage)")
+	# _test_life_loss_is_single opens with clear_all(), which frees every extra
+	# ball, so the loss always took the no-survivor path and the survivor
+	# promotion branch was never executed by any check in this file.
+	var pm = game.powerup_manager
+	pm.clear_all()
+	game.is_board_complete_flag = false
+	game.is_game_over = false
+	game.ball.position = Vector2(320, 260)
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.velocity = Vector2(0, -320)
+	pm.activate_powerup(load("res://scripts/powerup.gd").Type.SPLIT_BALL)
+	await _run_frames(2)
+	_check("three balls in play after a split", pm.active_ball_count() == 3,
+		"%d in play" % pm.active_ball_count())
+
+	var lives_before: int = game.lives
+	var primary_before = game.ball
+	# Drive ONLY the primary out of play.
+	game.ball.position = Vector2(320, game.ball.loss_threshold + 5.0)
+	game.ball.velocity = Vector2(0, 320)
+	await _run_frames(8)
+
+	_check("losing one ball while others survive costs NO life",
+		game.lives == lives_before, "lives %d -> %d" % [lives_before, game.lives])
+	_check("a surviving ball is promoted to primary",
+		game.ball != primary_before and is_instance_valid(game.ball) and game.ball.is_active,
+		"promoted=%s active=%s" % [game.ball != primary_before,
+			game.ball.is_active if is_instance_valid(game.ball) else false])
+
+	# NOT ASSERTED HERE: "with no survivors a life IS spent". Re-staging a loss
+	# on the promoted ball in this state produced unexplained upward motion
+	# (position set to 505 with velocity (0,+320), then observed rising 505 ->
+	# 494.9 -> 489.4). That anomaly is logged as D-027 rather than papered over.
+	# The no-survivor loss path itself is covered by _test_life_loss_is_single.
+	await _run_frames(60)
+
+func _test_grab_aiming():
+	print("[grab aiming]  (a held ball must keep its offset, not snap to centre)")
+	var pm = game.powerup_manager
+	pm.clear_all()
+	game.is_board_complete_flag = false
+	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+	game.paddle.target_x = 320.0
+	for i in range(4):
+		await get_tree().physics_frame
+
+	game.ball.grab_enabled = true
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.speed = 320.0
+	# Drop it onto the RIGHT side of the paddle, not the centre.
+	game.ball.position = Vector2(340.0, game.paddle.position.y - 30.0)
+	game.ball.velocity = Vector2(0.0, 320.0)
+	for i in range(20):
+		await get_tree().physics_frame
+		if game.ball.is_parked:
+			break
+
+	_check("grab catches the ball", game.ball.is_parked)
+	_check("the catch keeps its offset from the paddle centre",
+		absf(game.ball.park_offset_x) > 3.0,
+		"offset=%.1f (0 means it snapped to the middle)" % game.ball.park_offset_x)
+
+	# Moving the paddle must carry the ball at that offset.
+	var off_before: float = game.ball.park_offset_x
+	game.paddle.target_x = 250.0
+	for i in range(6):
+		await get_tree().physics_frame
+	_check("the held ball travels with the paddle at its offset",
+		absf((game.ball.position.x - game.paddle.position.x) - off_before) < 2.0,
+		"now %.1f, caught at %.1f" % [game.ball.position.x - game.paddle.position.x, off_before])
+
+	# Releasing must fire at an angle, not straight up.
+	game.launch_ball()
+	_check("releasing an off-centre ball aims it",
+		absf(game.ball.velocity.x) > 20.0,
+		"vx=%.1f (0 means every release is straight up)" % game.ball.velocity.x)
+
+	game.ball.grab_enabled = false
+	game.ball.is_active = false
+	pm.clear_all()
+	await get_tree().physics_frame
+
+func _test_campaign_persistence():
+	print("[campaign persistence]  (JSON keys are strings; int lookups were missing them)")
+	var cm = game.campaign_manager
+	if cm == null:
+		_check("campaign manager present", false, "campaign mode is off")
+		return
+
+	cm.level_stats = {}
+	cm.level_stats[3] = {"best_score": 4200, "attempts": 7}
+	cm.unlocked_levels = 5
+	cm.campaign_high_score = 4200
+	_check("persistence saves", cm.persistence.save_campaign(cm))
+
+	# Reload into a fresh manager and read back with an INT key, as the game does.
+	var fresh = load("res://scripts/campaign_manager.gd").new()
+	add_child(fresh)
+	await get_tree().process_frame
+	var stats: Dictionary = fresh.get_level_stats(3)
+	_check("per-level stats survive a save/load round trip",
+		int(stats.get("attempts", 0)) == 7 and int(stats.get("best_score", 0)) == 4200,
+		"attempts=%d best=%d (0/0 means the int key missed the string key)"
+			% [int(stats.get("attempts", 0)), int(stats.get("best_score", 0))])
+	_check("unlocked level count survives", fresh.unlocked_levels == 5,
+		"%d" % fresh.unlocked_levels)
+	fresh.queue_free()
+
 
 func _test_zap_respects_indestructible():
 	print("[zap]  (HIGH: zap used to destroy indestructible bricks and corrupt the count)")
