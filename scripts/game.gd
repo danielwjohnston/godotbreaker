@@ -273,7 +273,13 @@ func build_board():
 		hud.set_level_display("Level %d" % current_level)
 
 func launch_ball():
-	ball.launch(paddle.position.x)
+	"""Serve every parked ball, so a grabbed split ball can also be released."""
+	if powerup_manager:
+		for b in powerup_manager.all_balls():
+			if is_instance_valid(b) and b.is_parked:
+				b.launch(paddle.position.x)
+	else:
+		ball.launch(paddle.position.x)
 
 func reset_ball():
 	ball.reset_position(paddle.position.x)
@@ -288,7 +294,13 @@ func _physics_process(_delta: float):
 	# ball is inactive but must NOT snap to the paddle yet.
 	# parked and active are mutually exclusive by definition; require both so a
 	# ball that is genuinely in flight can never be yanked back to the paddle.
-	if is_instance_valid(ball) and ball.is_parked and not ball.is_active:
+	# Rest EVERY parked ball, not just the primary. A split ball caught by Grab
+	# Paddle used to stick at the pixel where it landed and had no release path.
+	if powerup_manager:
+		for b in powerup_manager.all_balls():
+			if is_instance_valid(b) and b.is_parked and not b.is_active:
+				b.rest_on_paddle(paddle)
+	elif is_instance_valid(ball) and ball.is_parked and not ball.is_active:
 		ball.rest_on_paddle(paddle)
 
 	if falling_bricks_active:
@@ -378,6 +390,12 @@ func zap_bricks():
 	for brick in live:
 		if zapped >= ZAP_BRICK_COUNT:
 			break
+		# Indestructible bricks are permanent AND are never counted in
+		# bricks_remaining, so destroying one both removed a block that should
+		# have stayed and decremented a counter that never included it -- the
+		# board then "completed" with destructible bricks still on screen.
+		if brick.is_indestructible():
+			continue
 		if is_instance_valid(brick) and not brick.is_destroyed:
 			brick.destroy()
 			zapped += 1
@@ -441,7 +459,10 @@ func _on_brick_damaged(_brick):
 func _on_brick_destroyed(brick):
 	score += brick.points
 	score_changed.emit(score)
-	bricks_remaining -= 1
+	# Only destructible bricks were ever counted (board_generator excludes
+	# indestructible ones), so only they may decrement the counter.
+	if not brick.is_indestructible():
+		bricks_remaining -= 1
 
 	audio_manager.play_brick_destroyed()
 	_spawn_explosion_effect(brick.position, brick.color)

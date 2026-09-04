@@ -52,6 +52,8 @@ func _ready():
 	await _test_timed_powerup_effects()
 	await _test_board_powerups()
 	await _test_pierce_modes()
+	await _test_zap_respects_indestructible()
+	await _test_grabbed_extra_ball()
 	await _test_explosive_chain()
 	await _test_board_clear_advances_level()
 	await _test_level_warp()
@@ -82,7 +84,8 @@ func _test_title_menu():
 
 	# Gameplay input must be inert while the menu owns the screen.
 	_click_left(320.0)
-	await get_tree().physics_frame
+	for i in range(3):
+		await get_tree().physics_frame
 	_check("clicks do not serve while the menu is up", not game.ball.is_active)
 
 	# Choosing a mode must start play and dismiss the menu.
@@ -422,9 +425,20 @@ func _test_life_loss_is_single():
 	await _run_frames(6)
 	_check("exactly one life lost per loss event", game.lives == lives_before - 1,
 		"%d -> %d" % [lives_before, game.lives])
-	# Let the respawn timer elapse.
+	# Let the respawn timer elapse. The old assertion was
+	# `not is_game_over and ball != null`: is_game_over is only set at lives <= 0
+	# (we still have lives) and `ball` is a scene node that is never nulled, so
+	# neither conjunct could fail. Assert reset_ball()'s real post-conditions.
 	await _run_frames(60)
-	_check("ball respawned after loss", not game.is_game_over and game.ball != null)
+	_check("ball respawned parked on the paddle",
+		game.ball.is_parked and not game.ball.is_active,
+		"is_parked=%s is_active=%s" % [game.ball.is_parked, game.ball.is_active])
+	_check("respawned ball sits on the paddle",
+		absf(game.ball.position.x - game.paddle.position.x) < 2.0 \
+			and game.ball.position.y < game.paddle.position.y \
+			and absf(game.ball.position.y - game.paddle.position.y) < 20.0,
+		"ball=(%.1f,%.1f) paddle.x=%.1f"
+			% [game.ball.position.x, game.ball.position.y, game.paddle.position.x])
 
 # --------------------------------------------------------------- powerup wiring
 
@@ -439,7 +453,15 @@ func _test_paddle_resize_affects_collision():
 	var widened: float = (shape_node.shape as RectangleShape2D).size.x
 	_check("changing paddle_width resizes the collision shape", widened > original,
 		"%.0f -> %.0f" % [original, widened])
-	_check("paddle travel bounds follow width", game.paddle.max_x() < 640.0 - 1.0)
+	# Was `max_x() < 639`. paddle_width is clamped to [20,240], so max_x() is
+	# always in [520,630] and that inequality held no matter what the function
+	# did. Assert the numeric relation instead.
+	_check("paddle travel bounds follow width",
+		is_equal_approx(game.paddle.max_x(), 640.0 - widened / 2.0) \
+			and is_equal_approx(game.paddle.min_x(), widened / 2.0),
+		"width=%.0f min=%.1f max=%.1f (expected %.1f / %.1f)"
+			% [widened, game.paddle.min_x(), game.paddle.max_x(),
+			   widened / 2.0, 640.0 - widened / 2.0])
 	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
 
 func _test_powerup_is_collectable():
@@ -677,6 +699,90 @@ func _test_level_warp():
 		game.current_level == level0 + 1,
 		"level %d -> %d (had %d bricks left)" % [level0, game.current_level, remaining0])
 
+# ------------------------------------------------------- gauntlet regressions
+
+func _test_zap_respects_indestructible():
+	print("[zap]  (HIGH: zap used to destroy indestructible bricks and corrupt the count)")
+	# Level 7 is the walled compound, so it has indestructible bricks.
+	for b in _live_bricks():
+		b.free()
+	game.current_level = 7
+	game.bricks_remaining = game.board_generator.create_board(7, game.bricks_container, game)
+	game.is_board_complete_flag = false
+	await get_tree().physics_frame
+
+	var ind_before := 0
+	for b in _live_bricks():
+		if b.is_indestructible():
+			ind_before += 1
+	_check("test board actually has indestructible bricks", ind_before > 0,
+		"%d" % ind_before)
+
+	game.zap_bricks()
+	await _run_frames(3)
+
+	var ind_after := 0
+	var dest_after := 0
+	for b in _live_bricks():
+		if b.is_indestructible():
+			ind_after += 1
+		else:
+			dest_after += 1
+	_check("zap leaves indestructible bricks standing", ind_after == ind_before,
+		"%d -> %d" % [ind_before, ind_after])
+	_check("bricks_remaining still matches the real destructible count",
+		game.bricks_remaining == dest_after,
+		"counter=%d actual=%d" % [game.bricks_remaining, dest_after])
+
+	for b in _live_bricks():
+		b.free()
+	game.current_level = 1
+	game.bricks_remaining = game.board_generator.create_board(1, game.bricks_container, game)
+	await get_tree().physics_frame
+
+func _test_grabbed_extra_ball():
+	print("[grab + split]  (HIGH: a held extra ball froze and still cost a life)")
+	var pm = game.powerup_manager
+	pm.clear_all()
+	game.ball.position = Vector2(320, 300)
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.velocity = Vector2(0, -320)
+	pm.activate_powerup(load("res://scripts/powerup.gd").Type.SPLIT_BALL)
+	await _run_frames(2)
+	_check("split produced extra balls", pm.extra_balls.size() > 0,
+		"%d extras" % pm.extra_balls.size())
+
+	if pm.extra_balls.size() > 0:
+		# Simulate Grab Paddle catching that extra ball.
+		var extra = pm.extra_balls[0]
+		extra.is_active = false
+		extra.is_parked = true
+		# Park the primary too and step RAW frames: _run_frames() drives the
+		# autopilot, which moves the paddle every frame, and Game processes
+		# before Paddle in tree order, so a moving paddle leaves the rested ball
+		# one frame behind. Settle the paddle first, then measure.
+		game.ball.is_active = false
+		game.paddle.target_x = 200.0
+		for i in range(8):
+			await get_tree().physics_frame
+		_check("paddle settled where the test put it",
+			absf(game.paddle.position.x - 200.0) < 1.0,
+			"paddle.x=%.1f" % game.paddle.position.x)
+		_check("a held extra ball rides the paddle",
+			absf(extra.position.x - game.paddle.position.x) < 2.0,
+			"extra.x=%.1f paddle.x=%.1f" % [extra.position.x, game.paddle.position.x])
+
+		var taken = pm.take_alive_extra_ball()
+		_check("a held extra ball still counts as in play (no life lost)",
+			taken != null, "take_alive_extra_ball() returned null" if taken == null else "promoted")
+		if taken:
+			pm.extra_balls.append(taken)
+
+	pm.clear_all()
+	game.ball.is_active = false
+	await get_tree().physics_frame
+
 # ---------------------------------------------------------------- pierce modes
 
 func _test_pierce_modes():
@@ -721,6 +827,38 @@ func _test_pierce_modes():
 		"%d of 8 bricks survived the pass" % survivors)
 	_check("piercing ball keeps travelling", game.ball.position.x > 500.0,
 		"ended at x=%.1f" % game.ball.position.x)
+
+	# HIGH: the manual advance used to leave the ball inside the same brick, so
+	# the substep loop re-collided and applied damage twice in one pass, and the
+	# write could place the ball inside a wall body.
+	for br in made:
+		if is_instance_valid(br):
+			br.free()
+	await get_tree().physics_frame
+	var tough = BrickCls.new()
+	tough.position = Vector2(300.0, 300.0)
+	game.bricks_container.add_child(tough)
+	tough.setup("multi_hit", 4, 20, Color.BLUE)
+	await get_tree().physics_frame
+	var hp_before: int = tough.health
+	game.ball.pierce_mode = Ball.Pierce.THRU
+	game.ball.position = Vector2(240.0, 300.0)
+	game.ball.velocity = Vector2(320.0, 0.0)
+	game.ball.is_active = true
+	var in_wall := false
+	for i in range(40):
+		await get_tree().physics_frame
+		if game.ball.position.x < game.ball.current_radius() - 0.5 \
+				or game.ball.position.x > 640.0 - game.ball.current_radius() + 0.5:
+			in_wall = true
+		if game.ball.position.x > 420.0:
+			break
+	_check("Thru Brick applies exactly one damage per pass",
+		hp_before - tough.health == 1 if is_instance_valid(tough) else false,
+		"health %d -> %d" % [hp_before, tough.health if is_instance_valid(tough) else -1])
+	_check("pierce never writes the ball inside a wall", not in_wall)
+	if is_instance_valid(tough):
+		tough.free()
 
 	# Rebuild a real board. Leaving bricks_remaining at 0 makes the NEXT test's
 	# first brick destruction trip board completion early.

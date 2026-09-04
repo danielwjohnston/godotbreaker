@@ -192,6 +192,10 @@ func _physics_process(delta: float):
 
 	var remaining: Vector2 = velocity * delta
 	var steps := 0
+	# A pierced brick may only be damaged once per frame: the manual advance used
+	# to leave the ball inside the same brick, so the substep loop re-collided
+	# with it and applied damage twice in one pass.
+	var pierced_this_frame: Array = []
 
 	while steps < MAX_SUBSTEPS:
 		steps += 1
@@ -215,6 +219,9 @@ func _physics_process(delta: float):
 			_bounce_off_paddle(collider)
 		elif collider is Brick:
 			if pierce_mode != Pierce.NONE and not collider.is_indestructible():
+				if pierced_this_frame.has(collider):
+					break
+				pierced_this_frame.append(collider)
 				# Pass THROUGH rather than bouncing.
 				brick_hit.emit(collider)
 				if pierce_mode == Pierce.FIRE:
@@ -229,6 +236,10 @@ func _physics_process(delta: float):
 				# rest of the row destroying nothing.
 				var step := _exit_step(position, velocity.normalized(), collider.position)
 				position += velocity.normalized() * step
+				# Never let the manual write place the ball inside a wall body.
+				var r := current_radius()
+				position.x = clampf(position.x, r, PLAYFIELD.size.x - r)
+				position.y = maxf(position.y, r)
 				remaining = remaining.normalized() * maxf(remaining.length() - step, 0.0)
 				continue
 			_bounce(normal)

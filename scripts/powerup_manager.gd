@@ -229,7 +229,9 @@ func take_alive_extra_ball():
 	lose a life while a ball is still in play.
 	"""
 	for b in extra_balls:
-		if is_instance_valid(b) and b.is_active:
+		# A ball held by Grab Paddle is not is_active but is very much still in
+		# play; treating it as gone spent a life while a ball was on the paddle.
+		if is_instance_valid(b) and (b.is_active or b.is_parked):
 			extra_balls.erase(b)
 			if b.ball_lost.is_connected(_on_extra_ball_lost):
 				b.ball_lost.disconnect(_on_extra_ball_lost)
