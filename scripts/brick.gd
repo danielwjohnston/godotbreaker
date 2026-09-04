@@ -20,6 +20,8 @@ var max_health: int = 1
 var is_destroyed: bool = false
 
 var _visual: ColorRect
+var _lit: ColorRect
+var _shade: ColorRect
 var _collision_shape: CollisionShape2D
 
 signal destroyed(brick: Brick)
@@ -34,11 +36,40 @@ func _ready():
 	_collision_shape.shape = shape
 	add_child(_collision_shape)
 
+	# Drop shadow first, so it renders behind the face.
+	var shadow := ColorRect.new()
+	shadow.color = Color(0, 0, 0, 0.42)
+	shadow.size = BRICK_SIZE
+	shadow.position = -BRICK_SIZE / 2.0 + Vector2(3, 3)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shadow)
+
 	_visual = ColorRect.new()
 	_visual.size = BRICK_SIZE
 	_visual.position = -BRICK_SIZE / 2.0
 	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_visual)
+
+	# Bevel. A flat rectangle reads as a sticker; a lit top edge and a shaded
+	# bottom edge make it read as a solid block with a light source above-left.
+	_lit = ColorRect.new()
+	_lit.size = Vector2(BRICK_SIZE.x, 3)
+	_lit.position = -BRICK_SIZE / 2.0
+	_lit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_lit)
+
+	var lit_side := ColorRect.new()
+	lit_side.color = Color(1, 1, 1, 0.22)
+	lit_side.size = Vector2(3, BRICK_SIZE.y)
+	lit_side.position = -BRICK_SIZE / 2.0
+	lit_side.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(lit_side)
+
+	_shade = ColorRect.new()
+	_shade.size = Vector2(BRICK_SIZE.x, 3)
+	_shade.position = Vector2(-BRICK_SIZE.x / 2.0, BRICK_SIZE.y / 2.0 - 3)
+	_shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shade)
 
 	_refresh_visual()
 
@@ -105,7 +136,16 @@ func _refresh_visual():
 		return
 	if is_indestructible():
 		_visual.color = color
+		if _lit:
+			_lit.color = color.lightened(0.40)
+		if _shade:
+			_shade.color = color.darkened(0.40)
 		return
 	# Darken progressively as a multi-hit brick loses health so damage is readable.
 	var wear := 1.0 - (float(health) / float(max_health))
-	_visual.color = color.darkened(wear * 0.55)
+	var face := color.darkened(wear * 0.55)
+	_visual.color = face
+	if _lit:
+		_lit.color = face.lightened(0.45)
+	if _shade:
+		_shade.color = face.darkened(0.45)

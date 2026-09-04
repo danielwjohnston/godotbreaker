@@ -15,6 +15,7 @@ const HUDScript = preload("res://scripts/hud.gd")
 const GameOverScreenScript = preload("res://scripts/game_over_screen.gd")
 const HighScoresScript = preload("res://scripts/high_scores.gd")
 const MainMenuScript = preload("res://scripts/main_menu.gd")
+const DevConsoleScript = preload("res://scripts/dev_console.gd")
 const BrickExplosionScript = preload("res://scripts/brick_explosion.gd")
 const BoardGeneratorScript = preload("res://scripts/board_generator.gd")
 const CampaignManagerScript = preload("res://scripts/campaign_manager.gd")
@@ -77,6 +78,9 @@ var hud
 var game_over_screen
 var high_scores
 var main_menu
+var dev_console
+## Dev cheat: ball losses cost no life.
+var dev_invincible: bool = false
 ## True while the title menu is up: gameplay input is suspended.
 var awaiting_menu: bool = false
 ## Frames left during which mouse buttons are ignored after the menu closes.
@@ -137,6 +141,10 @@ func _ready():
 	# Title menu. These screens existed but were unreachable -- the game booted
 	# straight into play, so they read as delivered features while being dead
 	# code (parity gap C2).
+	dev_console = DevConsoleScript.new()
+	add_child(dev_console)
+	dev_console.setup(self)
+
 	main_menu = MainMenuScript.new()
 	add_child(main_menu)
 	main_menu.start_new_campaign.connect(_on_menu_new_campaign)
@@ -216,6 +224,13 @@ func _connect_primary_ball(b):
 		b.wall_hit.connect(_on_wall_hit)
 
 func _input(event: InputEvent):
+	# The dev console works everywhere, including on the title screen and while
+	# paused -- that is the point of it.
+	if event is InputEventKey and event.pressed and not event.echo:
+		if dev_console and dev_console.handle_key(event):
+			get_viewport().set_input_as_handled()
+			return
+
 	if awaiting_menu:
 		return
 	# Left click launches, same as SPACE. Mouse already drives the paddle, so
@@ -325,6 +340,21 @@ func _physics_process(_delta: float):
 		for brick in _live_bricks():
 			brick.position.y += FALLING_BRICKS_SPEED * _delta
 
+func dev_next_level():
+	"""Skip to the next board without clearing it."""
+	powerup_manager.clear_all()
+	current_level += 1
+	if use_campaign_mode and campaign_manager:
+		campaign_manager.start_level(current_level)
+	build_board()
+	reset_ball()
+
+func dev_clear_board():
+	"""Destroy every destructible brick on the board."""
+	for b in _live_bricks():
+		if not b.is_indestructible():
+			b.destroy()
+
 func grant_extra_life():
 	lives += 1
 	lives_changed.emit(lives)
@@ -361,6 +391,11 @@ func _on_ball_lost(_lost_ball):
 
 func lose_life():
 	"""Spend one life and serve the next ball. Shared by ball loss and Kill Paddle."""
+	if dev_invincible:
+		await get_tree().create_timer(0.3).timeout
+		if not is_game_over and not is_board_complete_flag:
+			reset_ball()
+		return
 	lives -= 1
 	lives_changed.emit(lives)
 	audio_manager.play_life_lost()

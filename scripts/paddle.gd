@@ -30,6 +30,8 @@ var _prev_vx: float = 0.0
 
 var _collision_shape: CollisionShape2D
 var _visual: ColorRect
+var _shadow: ColorRect
+var _lit: ColorRect
 var guns_active: bool = false
 var _fire_cooldown: float = 0.0
 var _gun_marks: Array = []
@@ -50,9 +52,19 @@ func _ready():
 	shape.size = Vector2(paddle_width, PADDLE_HEIGHT)
 	_collision_shape.shape = shape
 
+	_shadow = ColorRect.new()
+	_shadow.color = Color(0, 0, 0, 0.45)
+	_shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_shadow)
+
 	_visual = ColorRect.new()
 	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_visual)
+
+	_lit = ColorRect.new()
+	_lit.color = Color(1, 1, 1, 0.55)
+	_lit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_lit)
 
 	_apply_width()
 
@@ -69,10 +81,16 @@ func _apply_width() -> void:
 	"""
 	if _collision_shape and _collision_shape.shape is RectangleShape2D:
 		(_collision_shape.shape as RectangleShape2D).size = Vector2(paddle_width, PADDLE_HEIGHT)
+	if _shadow:
+		_shadow.size = Vector2(paddle_width, PADDLE_HEIGHT)
+		_shadow.position = Vector2(-paddle_width / 2.0 + 3.0, -PADDLE_HEIGHT / 2.0 + 4.0)
 	if _visual:
 		_visual.size = Vector2(paddle_width, PADDLE_HEIGHT)
 		_visual.position = Vector2(-paddle_width / 2.0, -PADDLE_HEIGHT / 2.0)
 		_visual.color = PADDLE_COLOR
+	if _lit:
+		_lit.size = Vector2(paddle_width, 2.0)
+		_lit.position = Vector2(-paddle_width / 2.0, -PADDLE_HEIGHT / 2.0)
 	_position_gun_marks()
 
 func min_x() -> float:

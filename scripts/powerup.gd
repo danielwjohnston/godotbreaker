@@ -18,7 +18,7 @@ enum Type {
 	EXTRA_LIFE,
 }
 
-const CAPSULE_SIZE := Vector2(28, 14)
+const CAPSULE_SIZE := Vector2(30, 17)
 const FALL_SPEED := 130.0
 const DESPAWN_Y := 500.0  # just past the 480px playfield floor
 
@@ -60,7 +60,7 @@ var powerup_type: int = Type.EXPAND_PADDLE
 var is_falling: bool = true
 
 var _visual: ColorRect
-var _label: Label
+var _icon
 
 signal collected(type: int)
 
@@ -86,23 +86,38 @@ func _ready():
 	collision_shape.shape = shape
 	add_child(collision_shape)
 
+	# Drop shadow first so it sits behind everything.
+	var shadow := ColorRect.new()
+	shadow.color = Color(0, 0, 0, 0.45)
+	shadow.size = CAPSULE_SIZE
+	shadow.position = -CAPSULE_SIZE / 2.0 + Vector2(2, 3)
+	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shadow)
+
 	_visual = ColorRect.new()
 	_visual.size = CAPSULE_SIZE
 	_visual.position = -CAPSULE_SIZE / 2.0
 	_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_visual)
 
-	# Padded box so the glyph's line-height cannot overflow the capsule.
-	var box := CAPSULE_SIZE + Vector2(0, 8)
-	_label = Label.new()
-	_label.size = box
-	_label.position = -box / 2.0
-	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_label.add_theme_font_size_override("font_size", 9)
-	_label.add_theme_color_override("font_color", Color(0.06, 0.06, 0.09))
-	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_label)
+	# Bevel: lit top edge, shaded bottom edge.
+	var lit := ColorRect.new()
+	lit.color = Color(1, 1, 1, 0.38)
+	lit.size = Vector2(CAPSULE_SIZE.x, 2)
+	lit.position = -CAPSULE_SIZE / 2.0
+	lit.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(lit)
+
+	var shade := ColorRect.new()
+	shade.color = Color(0, 0, 0, 0.30)
+	shade.size = Vector2(CAPSULE_SIZE.x, 2)
+	shade.position = Vector2(-CAPSULE_SIZE.x / 2.0, CAPSULE_SIZE.y / 2.0 - 2)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(shade)
+
+	# Icon, not text. Added last so it draws on top of the capsule face.
+	_icon = load("res://scripts/powerup_icon.gd").new()
+	add_child(_icon)
 
 	_refresh_visual()
 
@@ -114,8 +129,8 @@ func setup(type: int):
 func _refresh_visual():
 	if _visual:
 		_visual.color = color_for(powerup_type)
-	if _label:
-		_label.text = label_for(powerup_type)
+	if _icon:
+		_icon.setup(powerup_type)
 
 func _physics_process(delta: float):
 	if not is_falling:

@@ -130,6 +130,13 @@ func _build_checkered_disc() -> void:
 	alternating quadrant wedges give the checker pattern, and the whole thing
 	spins so the pattern reads as rotation while the ball travels.
 	"""
+	# Shadow first so it sits behind the ball.
+	var shadow := Polygon2D.new()
+	shadow.color = Color(0, 0, 0, 0.40)
+	shadow.polygon = _circle_points(RADIUS, BALL_SEGMENTS)
+	shadow.position = Vector2(3, 4)
+	add_child(shadow)
+
 	var spinner := Node2D.new()
 	spinner.name = "Spinner"
 	spinner.scale = Vector2.ONE * radius_scale

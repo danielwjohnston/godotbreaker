@@ -150,13 +150,22 @@ func _test_scene_structure():
 	_check("wall bodies present", walls >= 3,
 		"found %d (ball bounces must resolve via move_and_collide, not clamping)" % walls)
 
-	# Regression: a second static HUD used to overlay the live one.
-	var stray_hud := 0
+	# Regression: a second static HUD used to overlay the live one, drawing a
+	# score/lives readout that never updated. Assert what actually matters --
+	# exactly ONE score readout exists -- rather than counting CanvasLayers,
+	# which broke every time an overlay was added.
+	var score_readouts := 0
+	for n in game.find_children("*", "Label", true, false):
+		if n.text.begins_with("Score:"):
+			score_readouts += 1
+	_check("exactly one score readout exists", score_readouts == 1,
+		"found %d Labels showing a score" % score_readouts)
+
+	var huds := 0
 	for c in game.get_children():
-		if c is CanvasLayer:
-			stray_hud += 1
-	_check("no duplicate HUD layers", stray_hud == 3,
-		"found %d CanvasLayers; expected HUD + GameOverScreen + MainMenu" % stray_hud)
+		if c is CanvasLayer and c.has_method("set_level_display"):
+			huds += 1
+	_check("exactly one HUD instance", huds == 1, "found %d" % huds)
 
 func _has_drawable_child(n: Node) -> bool:
 	# Recursive: a drawable nested under a wrapper node still renders, so a

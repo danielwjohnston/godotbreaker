@@ -44,8 +44,10 @@ func _ready():
 	lives_label.size = Vector2(200, 20)
 	lives_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
-	message_label = _make_label(root, "", 26)
-	message_label.position = Vector2(VIEWPORT.x / 2.0 - 160.0, VIEWPORT.y / 2.0 - 20.0)
+	# Was 26pt dead-centre, which read as another floating word over the
+	# playfield. Smaller, and parked just under the HUD line.
+	message_label = _make_label(root, "", 15)
+	message_label.position = Vector2(VIEWPORT.x / 2.0 - 160.0, 30.0)
 	message_label.size = Vector2(320, 40)
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
