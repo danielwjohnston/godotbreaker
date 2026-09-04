@@ -92,9 +92,9 @@ func _refresh():
 		lines.append("%s %-6s%s   %s" % [mark, PowerUpScript.label_for(t), offered,
 			_kind_name(PowerUpScript.kind_for(t))])
 	_list.text = "\n".join(lines)
-	_status.text = ("[ ] select   ENTER fire   ·=not offered here\n"
+	_status.text = ("[ ] select   ENTER fire   ·=not offered on this board\n"
 		+ "N next level   L +life   I invincible:%s   K clear board\n"
-		+ "Ctrl-F1 reset paddle   Ctrl-F2 grab   Ctrl-F3 guns   Ctrl-F4 expand") \
+		+ "1 reset paddle   2 grab   3 guns   4 expand   (Ctrl-F1..F4 also, if free)") \
 		% ("ON" if game.dev_invincible else "off")
 
 func _kind_name(k: int) -> String:
@@ -121,7 +121,11 @@ func handle_key(event: InputEventKey) -> bool:
 	if game == null:
 		return false
 
-	# The original's four cheat codes, active whether or not the panel is open.
+	# The original's four cheat codes. NOTE: on macOS all four of these are
+	# system shortcuts (Ctrl-F1 keyboard access, Ctrl-F2 menu bar, Ctrl-F3 Dock,
+	# Ctrl-F4 window cycling) and are swallowed before the game sees them, and
+	# F-keys need `fn` held unless the user has enabled standard function keys.
+	# They are kept for authenticity; 1-4 below are the ones that actually work.
 	if event.ctrl_pressed:
 		match event.keycode:
 			KEY_F1:
@@ -139,6 +143,22 @@ func handle_key(event: InputEventKey) -> bool:
 
 	if event.keycode == KEY_QUOTELEFT:
 		toggle(); return true
+
+	# Mac-safe equivalents of the four classic cheats. No modifier, no F-keys,
+	# no collision with system shortcuts.
+	match event.keycode:
+		KEY_1:
+			game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+			toast("CHEAT: paddle reset"); return true
+		KEY_2:
+			game.powerup_manager.activate_powerup(PowerUpScript.Type.GRAB_PADDLE)
+			toast("CHEAT: grab paddle"); return true
+		KEY_3:
+			game.powerup_manager.activate_powerup(PowerUpScript.Type.SHOOTING_PADDLE)
+			toast("CHEAT: shooting paddle"); return true
+		KEY_4:
+			game.powerup_manager.activate_powerup(PowerUpScript.Type.EXPAND_PADDLE)
+			toast("CHEAT: expand paddle"); return true
 
 	if not is_open:
 		return false
