@@ -193,8 +193,15 @@ func _apply_active_effects_to(b) -> void:
 	if is_active(T.GRAB_PADDLE): b.grab_enabled = true
 
 func _split_ball():
-	if not is_instance_valid(ball) or not ball.is_active:
+	"""Split Ball. If the ball is parked (just served, or held by Grab) the split
+	used to silently do nothing; serve it first so the capsule always pays off."""
+	if not is_instance_valid(ball):
 		return
+	if not ball.is_active:
+		if ball.is_parked and is_instance_valid(game):
+			game.launch_ball()
+		if not ball.is_active:
+			return
 	var base_dir: Vector2 = ball.velocity.normalized()
 	if base_dir == Vector2.ZERO:
 		base_dir = Vector2(0, -1)

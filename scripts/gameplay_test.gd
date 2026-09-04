@@ -81,6 +81,8 @@ func _ready():
 	await _test_timed_powerup_effects()
 	await _test_board_powerups()
 	await _test_pierce_modes()
+	await _test_every_powerup_has_an_effect()
+	await _test_paddle_english()
 	await _test_multiball_life_rule()
 	await _test_grab_aiming()
 	await _test_campaign_persistence()
@@ -730,6 +732,161 @@ func _test_level_warp():
 	_check("level warp advances without clearing the board",
 		game.current_level == level0 + 1,
 		"level %d -> %d (had %d bricks left)" % [level0, game.current_level, remaining0])
+
+# --------------------------------------------- every power-up must DO something
+
+func _world_snapshot() -> Dictionary:
+	var explosives := 0
+	for b in _live_bricks():
+		if b.brick_type == "explosive":
+			explosives += 1
+	return {
+		"score": game.score, "lives": game.lives, "bricks": game.bricks_remaining,
+		"paddle_w": game.paddle.paddle_width, "guns": game.paddle.guns_active,
+		"mult": game.ball.speed_multiplier, "radius": game.ball.radius_scale,
+		"pierce": game.ball.pierce_mode, "grab": game.ball.grab_enabled,
+		"level": game.current_level, "extras": game.powerup_manager.extra_balls.size(),
+		"falling": game.falling_bricks_active, "explosives": explosives,
+		"complete": game.is_board_complete_flag,
+	}
+
+func _reset_world_for_powerup_probe():
+	game.powerup_manager.clear_all()
+	for b in _live_bricks():
+		b.free()
+	game.current_level = 1
+	game.bricks_remaining = game.board_generator.create_board(1, game.bricks_container, game)
+	game.is_board_complete_flag = false
+	game.is_game_over = false
+	game.lives = 3
+	game.ball.position = Vector2(320, 260)
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.velocity = Vector2(0, -320)
+	await get_tree().physics_frame
+
+func _test_every_powerup_has_an_effect():
+	print("[every power-up does something]  (BOOM used to fall, be caught, and do nothing)")
+	var PU = load("res://scripts/powerup.gd")
+	var inert: Array = []
+
+	for t in game.DROPPABLE_POWERUPS:
+		await _reset_world_for_powerup_probe()
+		# Give the board whatever this capsule needs to act on, since the drop
+		# pool would only offer it under those conditions anyway.
+		if t == PU.Type.SET_OFF_EXPLODING:
+			var seeded := 0
+			for b in _live_bricks():
+				if seeded >= 4:
+					break
+				b.setup("explosive", 1, 50, Color(1.0, 0.55, 0.15))
+				seeded += 1
+			await get_tree().physics_frame
+		var before := _world_snapshot()
+		game.powerup_manager.activate_powerup(t)
+		await _run_frames(4)
+		var after := _world_snapshot()
+		var changed := false
+		for k in before.keys():
+			if before[k] != after[k]:
+				changed = true
+				break
+		if not changed:
+			inert.append(PU.label_for(t))
+
+	_check("every droppable power-up produces an observable change",
+		inert.is_empty(), "inert: %s" % str(inert))
+
+	# LEVEL_WARP starts a deferred board transition; let it finish before the
+	# later board tests read current_level.
+	await _run_frames(140)
+
+	# And the drop pool must exclude anything that cannot act right now.
+	await _reset_world_for_powerup_probe()
+	for b in _live_bricks():
+		b.free()
+	game.bricks_remaining = 0
+	await get_tree().physics_frame
+	var pool: Array = game.droppable_now()
+	var board_only := [PU.Type.SET_OFF_EXPLODING, PU.Type.MULTIPLY_EXPLODING,
+		PU.Type.ZAP_BRICKS, PU.Type.FALLING_BRICKS]
+	var leaked: Array = []
+	for t in board_only:
+		if pool.has(t):
+			leaked.append(PU.label_for(t))
+	_check("board-effect capsules are not offered with no bricks left",
+		leaked.is_empty(), "still offered: %s" % str(leaked))
+	_check("the drop pool is never empty", pool.size() > 0)
+
+	# BOOM specifically: offered where explosives exist, withheld where they do not.
+	await _reset_world_for_powerup_probe()
+	_check("BOOM is withheld on a board with no explosives",
+		not game.droppable_now().has(PU.Type.SET_OFF_EXPLODING))
+	for b in _live_bricks():
+		b.setup("explosive", 1, 50, Color(1.0, 0.55, 0.15))
+		break
+	await get_tree().physics_frame
+	_check("BOOM is offered once the board has explosives",
+		game.droppable_now().has(PU.Type.SET_OFF_EXPLODING))
+
+	# The emergent chain: a board with no explosives can still offer the
+	# plant-explosives capsule, and catching it makes BOOM possible afterwards.
+	await _reset_world_for_powerup_probe()
+	_check("plant-explosives is offered on a board with none",
+		game.droppable_now().has(PU.Type.MULTIPLY_EXPLODING))
+	_check("BOOM is not yet possible there",
+		not game.droppable_now().has(PU.Type.SET_OFF_EXPLODING))
+	game.powerup_manager.activate_powerup(PU.Type.MULTIPLY_EXPLODING)
+	await get_tree().physics_frame
+	_check("after planting, BOOM becomes possible",
+		game.droppable_now().has(PU.Type.SET_OFF_EXPLODING))
+
+	# Level Warp queues a deferred transition; drain it fully before the later
+	# board tests read current_level, then hard-reset.
+	await _run_frames(220)
+	await _reset_world_for_powerup_probe()
+	game.current_level = 1
+	game.is_board_complete_flag = false
+	await get_tree().physics_frame
+
+func _test_paddle_english():
+	print("[paddle english]  (a serve from a sliding paddle must differ from a static one)")
+	game.powerup_manager.clear_all()
+	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+
+	# Static release from dead centre.
+	game.paddle.target_x = 320.0
+	for i in range(8):
+		await get_tree().physics_frame
+	game.reset_ball()
+	await get_tree().physics_frame
+	game.launch_ball()
+	var static_vx: float = game.ball.velocity.x
+	game.ball.is_active = false
+
+	# Now release while sliding right.
+	game.paddle.target_x = 320.0
+	for i in range(6):
+		await get_tree().physics_frame
+	game.reset_ball()
+	await get_tree().physics_frame
+	# The paddle follows the mouse with no smoothing, so velocity_x is a spike on
+	# the frame it moves and zero after. Serve on that frame, as a player sliding
+	# the mouse would.
+	game.paddle.target_x = 520.0
+	await get_tree().physics_frame
+	game.launch_ball()
+	var moving_vx: float = game.ball.velocity.x
+
+	_check("a static release goes straight up", absf(static_vx) < 1.0,
+		"vx=%.1f" % static_vx)
+	_check("releasing mid-slide imparts english",
+		moving_vx > 20.0, "vx=%.1f (static was %.1f)" % [moving_vx, static_vx])
+	_check("english preserves speed",
+		absf(game.ball.velocity.length() - game.ball.effective_speed()) < 1.0,
+		"%.1f vs %.1f" % [game.ball.velocity.length(), game.ball.effective_speed()])
+	game.ball.is_active = false
+	await get_tree().physics_frame
 
 # ------------------------------------------------------- gauntlet regressions
 

@@ -282,9 +282,15 @@ func launch_ball():
 	if powerup_manager:
 		for b in powerup_manager.all_balls():
 			if is_instance_valid(b) and b.is_parked:
-				b.launch(paddle.position.x)
+				# Sync to the paddle's CURRENT position first. Game._physics_process
+				# rests parked balls before Paddle moves (tree order), so without
+				# this the serve angle is computed from last frame's geometry --
+				# sliding right launched the ball hard left.
+				b.rest_on_paddle(paddle)
+				b.launch(paddle.position.x, paddle.velocity_x, paddle.accel_x)
 	else:
-		ball.launch(paddle.position.x)
+		ball.rest_on_paddle(paddle)
+		ball.launch(paddle.position.x, paddle.velocity_x, paddle.accel_x)
 
 func reset_ball():
 	ball.reset_position(paddle.position.x)
@@ -409,7 +415,12 @@ func zap_bricks():
 		shake_screen(5.0)
 
 func set_off_exploding():
-	"""Set-Off Exploding (INSTANT): detonate every explosive brick, with chains."""
+	"""Set-Off Exploding (INSTANT): detonate every explosive brick, with chains.
+
+	This capsule is only OFFERED on boards that already contain explosive bricks
+	(see droppable_now) -- BOOM used to fall on level 1, which is all standard
+	bricks, be caught, and produce nothing at all.
+	"""
 	var any := false
 	for brick in _live_bricks():
 		if brick.brick_type == "explosive":
@@ -422,14 +433,35 @@ func set_off_exploding():
 		_resolve_explosions()
 
 func multiply_exploding():
-	"""Multiply Exploding (INSTANT): convert standard bricks to explosive."""
-	var converted := 0
+	"""Multiply Exploding (INSTANT): convert bricks to explosive.
+
+	Previously only converted "standard" bricks, so on an all-multi-hit board it
+	was a silent no-op.
+	"""
+	var converted := _seed_explosives(MULTIPLY_CONVERT_COUNT)
+	if converted > 0:
+		shake_screen(3.0)
+
+func _seed_explosives(count: int) -> int:
+	"""Convert up to `count` destructible bricks into explosive charges.
+
+	Spread deterministically through the live list rather than clustered, so the
+	resulting chain covers the board.
+	"""
+	var candidates: Array = []
 	for brick in _live_bricks():
-		if converted >= MULTIPLY_CONVERT_COUNT:
-			break
-		if brick.brick_type == "standard":
-			brick.setup("explosive", 1, 50, Color(1.0, 0.55, 0.15))
-			converted += 1
+		if not brick.is_indestructible() and brick.brick_type != "explosive":
+			candidates.append(brick)
+	if candidates.is_empty():
+		return 0
+	var converted := 0
+	var stride: int = maxi(1, candidates.size() / maxi(count, 1))
+	var i := 0
+	while i < candidates.size() and converted < count:
+		candidates[i].setup("explosive", 1, 50, Color(1.0, 0.55, 0.15))
+		converted += 1
+		i += stride
+	return converted
 
 func set_falling_bricks(value: bool):
 	"""Falling Bricks (harmful, TIMED): the brick field descends."""
@@ -517,12 +549,52 @@ func _drop_powerup(at_position: Vector2):
 	# Capsules drop from _on_brick_destroyed, which runs inside the physics
 	# flush; adding an Area2D there raises "Can't change this state while
 	# flushing queries". Defer the insertion.
+	var pool := droppable_now()
 	var powerup = PowerUpScript.new()
 	powerup.position = at_position
-	powerup.setup(DROPPABLE_POWERUPS[rng.randi() % DROPPABLE_POWERUPS.size()])
+	powerup.setup(pool[rng.randi() % pool.size()])
 	powerup.collected.connect(powerup_manager.activate_powerup)
 	playfield.call_deferred("add_child", powerup)
 	audio_manager.play_powerup_spawn()
+
+func droppable_now() -> Array:
+	"""Only drop capsules that can actually DO something right now.
+
+	A capsule that falls, is caught, and produces no visible result reads as a
+	broken game. Board-affecting types are pointless with no destructible bricks
+	left, and Split Ball is pointless at the ball cap.
+	"""
+	var destructible := 0
+	var explosives := 0
+	var convertible := 0
+	for b in _live_bricks():
+		if b.is_indestructible():
+			continue
+		destructible += 1
+		if b.brick_type == "explosive":
+			explosives += 1
+		else:
+			convertible += 1
+
+	var pool: Array = []
+	for t in DROPPABLE_POWERUPS:
+		if _would_have_effect(t, destructible, explosives, convertible):
+			pool.append(t)
+	# Extra Life always does something, so the pool can never be empty.
+	return pool if not pool.is_empty() else [PowerUpScript.Type.EXTRA_LIFE]
+
+func _would_have_effect(t: int, destructible: int, explosives: int, convertible: int) -> bool:
+	match t:
+		PowerUpScript.Type.SET_OFF_EXPLODING:
+			return explosives > 0        # nothing to detonate otherwise
+		PowerUpScript.Type.MULTIPLY_EXPLODING:
+			return convertible > 0       # nothing left to convert otherwise
+		PowerUpScript.Type.ZAP_BRICKS, PowerUpScript.Type.FALLING_BRICKS:
+			return destructible > 0
+		PowerUpScript.Type.SPLIT_BALL:
+			return powerup_manager != null \
+				and powerup_manager.extra_balls.size() < PowerUpManagerScript.MAX_EXTRA_BALLS
+	return true
 
 func _spawn_explosion_effect(at_position: Vector2, color: Color):
 	var fx = BrickExplosionScript.new()
@@ -548,6 +620,11 @@ func _board_complete():
 
 	await get_tree().create_timer(BOARD_TRANSITION_DELAY).timeout
 	if is_game_over:
+		return
+	# The board may have been rebuilt while this transition was pending (a Level
+	# Warp queued behind another completion, or a test resetting state). A stale
+	# transition must not advance the level a second time.
+	if not is_board_complete_flag:
 		return
 
 	powerup_manager.clear_all()

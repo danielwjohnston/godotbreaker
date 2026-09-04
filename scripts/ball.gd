@@ -27,6 +27,22 @@ enum Pierce { NONE, THRU, FIRE }
 const MAX_SUBSTEPS := 4
 const PADDLE_MAX_ANGLE_DEG := 60.0
 const MIN_HORIZONTAL_BIAS := 0.12
+## "English" taken off a moving paddle. A serve or return from a sliding paddle
+## should carry angle, not behave identically to one from a standstill.
+## velocity_x is divided by this, then clamped, and added to the outgoing
+## horizontal direction.
+const PADDLE_ENGLISH_SCALE := 900.0
+const MAX_ENGLISH := 0.6
+
+## SPIN. English alone makes every release a straight line at a new angle.
+## A ball struck by a paddle that is still accelerating carries topspin; one
+## struck just after the apex, while the paddle is already slowing, carries
+## backspin and curves the other way. Spin rotates the velocity over time and
+## bleeds off, so the curve is visible but bounded.
+const SPIN_FROM_VELOCITY := 0.0011
+const SPIN_FROM_ACCEL := 0.000030
+const SPIN_DECAY := 1.15          # rad/sec lost per second
+const MAX_SPIN := 2.0             # rad/sec
 
 var speed: float = 320.0
 var min_speed: float = 320.0
@@ -61,6 +77,8 @@ var grab_enabled: bool = false
 ## grabbed ball snapped to the middle and every release fired straight up --
 ## Grab Paddle had no aiming at all, which is its entire purpose.
 var park_offset_x: float = 0.0
+## Current spin in radians/sec, applied to the velocity direction each frame.
+var spin: float = 0.0
 var radius_scale: float = 1.0: set = _set_radius_scale
 
 var _shape: CircleShape2D
@@ -141,6 +159,7 @@ func reset_position(paddle_x: float):
 	is_active = false
 	is_parked = true
 	park_offset_x = 0.0          # a fresh serve starts centred
+	spin = 0.0
 	velocity = Vector2.ZERO
 	speed = min_speed
 	collision_count = 0
@@ -160,13 +179,30 @@ func rest_on_paddle(paddle) -> void:
 		PLAYFIELD.size.x - current_radius())
 	position.y = paddle.position.y - Paddle.PADDLE_HEIGHT / 2.0 - current_radius() - 1.0
 
-func launch(paddle_x: float):
-	"""Initial launch from rest. Angle follows where the ball sits on the paddle."""
+func launch(paddle_x: float, paddle_vx: float = 0.0, paddle_ax: float = 0.0):
+	"""Serve from rest.
+
+	Angle follows where the ball sits on the paddle, plus english from the
+	paddle's motion -- releasing mid-slide should not feel identical to
+	releasing from a standstill.
+	"""
 	is_active = true
 	is_parked = false
 	collision_count = 0
 	speed = min_speed
-	velocity = _direction_from_paddle(paddle_x, Paddle.DEFAULT_WIDTH) * effective_speed()
+	var dir := _direction_from_paddle(paddle_x, Paddle.DEFAULT_WIDTH)
+	dir = _apply_english(dir, paddle_vx, paddle_ax)
+	velocity = dir * effective_speed()
+
+func _apply_english(dir: Vector2, paddle_vx: float, paddle_ax: float = 0.0) -> Vector2:
+	spin = clampf(paddle_vx * SPIN_FROM_VELOCITY + paddle_ax * SPIN_FROM_ACCEL,
+		-MAX_SPIN, MAX_SPIN)
+	if absf(paddle_vx) < 1.0:
+		return _clamp_direction(dir)
+	var english := clampf(paddle_vx / PADDLE_ENGLISH_SCALE, -MAX_ENGLISH, MAX_ENGLISH)
+	var d := Vector2(dir.x + english, dir.y)
+	d.y = -absf(d.y)          # english must never send the serve downward
+	return _clamp_direction(d)
 
 func _direction_from_paddle(paddle_x: float, paddle_width: float) -> Vector2:
 	var half := paddle_width / 2.0
@@ -198,6 +234,11 @@ func _clamp_direction(dir: Vector2) -> Vector2:
 func _physics_process(delta: float):
 	if not is_active:
 		return
+
+	# Spin curves the trajectory, then bleeds off.
+	if absf(spin) > 0.01:
+		velocity = _clamp_direction(velocity.rotated(spin * delta)) * effective_speed()
+		spin = move_toward(spin, 0.0, SPIN_DECAY * delta)
 
 	var remaining: Vector2 = velocity * delta
 	var steps := 0
@@ -318,6 +359,11 @@ func _bounce_off_paddle(paddle):
 		var bias_sign := 1.0 if (collision_count % 2 == 0) else -1.0
 		dir.x = MIN_HORIZONTAL_BIAS * bias_sign
 		dir = dir.normalized()
+
+	# English from a moving paddle.
+	var pvx: float = paddle.velocity_x if "velocity_x" in paddle else 0.0
+	var pax: float = paddle.accel_x if "accel_x" in paddle else 0.0
+	dir = _apply_english(dir, pvx, pax)
 	velocity = _clamp_direction(dir) * effective_speed()
 	_register_impact()
 	# Nudge clear so a slow ball cannot re-collide with the paddle next frame.

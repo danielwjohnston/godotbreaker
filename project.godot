@@ -1,32 +1,33 @@
 ; Engine configuration file.
-; It's best edited using the editor UI and not all obvious.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
 
 config_version=5
 
 [application]
 
 config/name="DX-Ball Godot"
-config/version="0.1.0-dev"
 config/description="An original arcade brick-breaker inspired by DX-Ball"
+config/version="0.1.0-dev"
 run/main_scene="res://scenes/game.tscn"
+config/features=PackedStringArray("4.7")
 
 [display]
 
 window/size/viewport_width=640
 window/size/viewport_height=480
+window/size/initial_position_type=3
 window/size/window_width_override=1280
 window/size/window_height_override=960
-; 3 = centre on the screen holding the mouse. Without an explicit policy Godot
-; restores a remembered position, which on a multi-monitor setup can put the
-; window under another app or offscreen.
-window/size/initial_position_type=3
 window/stretch/mode="canvas_items"
-window/stretch/aspect="keep"
 
 [physics]
 
 2d/physics_engine="GodotPhysics2D"
-common/physics_ticks_per_second=60
 
 [rendering]
 

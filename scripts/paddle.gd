@@ -17,6 +17,16 @@ const BulletScript = preload("res://scripts/bullet.gd")
 
 var paddle_width: float = DEFAULT_WIDTH: set = _set_paddle_width
 var target_x: float = PLAYFIELD_WIDTH / 2.0
+## Horizontal speed in px/sec, sampled each physics step. The ball uses this to
+## take "english" off a moving paddle, so sliding into a serve or a return
+## imparts angle instead of every hit behaving like a static bounce.
+var velocity_x: float = 0.0
+var _prev_x: float = PLAYFIELD_WIDTH / 2.0
+## Horizontal acceleration, px/sec^2. Releasing INTO the swing, at the apex
+## (velocity peak, acceleration ~0) and just AFTER the apex are three different
+## gestures; velocity alone cannot tell them apart.
+var accel_x: float = 0.0
+var _prev_vx: float = 0.0
 
 var _collision_shape: CollisionShape2D
 var _visual: ColorRect
@@ -132,7 +142,7 @@ func _fire() -> void:
 		bullet_fired.emit(b)
 	fired.emit()
 
-func _physics_process(delta):
+func _physics_process(delta: float):
 	# The paddle is an AnimatableBody2D that the ball resolves against with
 	# move_and_collide during the physics step, so its transform is updated IN
 	# that step. Driving it from _process instead decouples the drawn paddle
@@ -145,7 +155,14 @@ func _physics_process(delta):
 	# headless main loop, so _process runs ~99x per physics step and a
 	# _process-driven paddle is never stale there. This is an engine-contract
 	# decision, not a measured one. See docs/DEFECTS.md D-020.
-	position.x = clampf(target_x, min_x(), max_x())
+	var new_x := clampf(target_x, min_x(), max_x())
+	if delta > 0.0:
+		var vx := (new_x - _prev_x) / delta
+		accel_x = (vx - _prev_vx) / delta
+		_prev_vx = vx
+		velocity_x = vx
+	_prev_x = new_x
+	position.x = new_x
 
 	if guns_active:
 		_position_gun_marks()
