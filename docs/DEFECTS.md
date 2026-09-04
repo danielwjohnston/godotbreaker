@@ -288,3 +288,48 @@ Four of the six changes are genuine fixes to defects this project had logged and
 are kept with attribution. One is reverted. The documentation edit is the
 serious one: it closed two verification defects by assertion, and the change
 offered as evidence for one of them was itself the regression.
+
+
+---
+
+# GAUNTLET RUN — 2026-09-03
+
+Three independent critics (test-harness, failure-hunter, physics) ran read-only
+against committed code, each with fresh context and a narrow brief. All three
+returned **FAIL** with HIGH confidence: 23 findings (3 BLOCKER, 5 HIGH,
+10 MEDIUM, 5 LOW). Every finding below was verified independently before action.
+
+Two earlier 8-critic runs were killed by usage limits and produced no usable
+verdicts; they are recorded as failures, not as clean results.
+
+## Fixed this run
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-028 | BLOCKER | **Campaign dead-ended at level 7.** `p_fortress()` wrote `I` on every edge cell, sealing its interior. Levels 7/22/37 had 30/50/60 destructible bricks the ball could never reach. Fortress breached; flood-fill reachability now asserted for all 50 boards. **My own board analysis missed this** — it checked each brick's four neighbours, so a large sealed region passed because interior bricks neighbour each other. |
+| D-029 | BLOCKER | **Power-up collection had no coverage.** The check asserted only that a `CollisionShape2D` existed. Proven by mutation: disconnecting `body_entered` — making every capsule permanently uncatchable — left the suite green at 108/0 while printing *"PASS powerup has a collision shape (else uncatchable)"*. D-006 in a new costume. Replaced with an end-to-end catch. |
+| D-030 | BLOCKER | **Pierce phased through whole rows.** The manual step was 27.02 px; clearing a 38 px brick needs 48 px horizontally and 28 px vertically — short on both axes. The ball ended each pierce still overlapping, and `move_and_collide` on an overlapping body reports no collision, so FireBall destroyed two bricks of a row and sailed through the rest. Replaced with an exact ray/AABB exit distance. |
+| D-031 | HIGH | **Zap Bricks destroyed indestructible bricks** and decremented `bricks_remaining` for blocks that were never counted, so boards "completed" with bricks still on screen. |
+| D-032 | HIGH | **A split ball caught by Grab Paddle froze permanently** — only the primary was rested and launched — and did not count as in play, so a life was spent while a ball sat on the paddle. |
+| D-033 | HIGH | **Pierce advance was uncapped**: it could re-collide with the same brick in one frame (double damage) and write the ball inside a wall body. |
+| D-034 | HIGH | **`paddle travel bounds follow width` was tautological** — `max_x() < 639` holds for every legal width. Now asserts the numeric relation. |
+| D-035 | HIGH | **`ball respawned after loss` could not fail** — both conjuncts were unreachable-false at that point. Now asserts `reset_ball()`'s real post-conditions. |
+| D-036 | MEDIUM | **The multiball life rule had ZERO coverage** while being recorded PASS. `_test_life_loss_is_single` opens with `clear_all()`, freeing every extra, so the promotion branch was never executed. Now asserted directly. |
+| D-037 | MEDIUM | **Grab Paddle could not aim.** `rest_on_paddle` snapped the held ball to the paddle centre, so every release fired straight up — the power-up's entire purpose. Offset is now preserved. |
+| D-038 | MEDIUM | **Campaign persistence was broken and uncovered.** JSON object keys are strings; the manager looked them up with ints, so attempts reset to 0 each session. Keys coerced on load; round trip asserted. |
+| D-039 | MEDIUM | **The suite was non-deterministic** — the same command passed and failed on an unchanged repo, because the menu-dismissal click could serve the ball a frame later. Mouse input is now swallowed briefly after the menu closes. |
+
+## OPEN — from this gauntlet, not yet addressed
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-027 | MEDIUM | Re-staging a loss on a just-promoted ball shows unexplained upward motion: position set to y=505 with velocity (0,+320), observed rising 505 → 494.9 → 489.4. Not understood. The no-survivor loss path is covered elsewhere. |
+| D-040 | MEDIUM | **The campaign has no ending** — clearing board 50 re-serves board 50 forever. `get_board_for_level` wraps by design; nothing detects completion. |
+| D-041 | MEDIUM | **Falling Bricks has no floor** — repeated catches push the brick field permanently past the ball-loss line. |
+| D-042 | MEDIUM | Continuous invariants are asserted once, then sampled for ~563 further frames that are never read. |
+| D-043 | MEDIUM | Shooting Paddle: bullets are counted but never shown to destroy anything. |
+| D-044 | LOW | `each category has a distinct colour` compares only two of the three category pairs. |
+| D-045 | LOW | `names are upper-cased and clamped to 3 chars` submits a name already 3 characters, so clamping is untested. |
+| D-046 | LOW | Board-clear bonus check folds ordinary brick points into the same delta and uses `>=`, so it cannot detect a bonus paid twice. |
+| D-047 | LOW | **The suite is not hermetic** — it reads and destroys the player's real saved data under `user://`. |
+| D-048 | LOW | Bounce off a flat brick face is speed-dependent: a dead-perpendicular hit deflects ~23°. |

@@ -66,7 +66,7 @@ non-zero on failure**.
 
 ```
 godot --headless res://scenes/test_runner.tscn
-→ checks: 72   failures: 0   RESULT: PASS   (exit 0)
+→ checks: 134   failures: 0   RESULT: PASS   (exit 0)
 ```
 
 Visual confirmation captured from the game's own viewport
@@ -112,7 +112,7 @@ and are labelled, multiball puts three balls in play.
 |---|---|---|---|---|
 | Scoring | score 0 → 230 during rally | PASS | — | — |
 | Lives | exactly one life per loss event | PASS | — | — |
-| Multiball life invariant | primary loss promotes a survivor | PASS | — | — |
+| Multiball life invariant | split to 3, lose only the primary: no life spent, survivor promoted | PASS | — | Was previously recorded PASS with **zero** coverage — see D-036 |
 | Board layouts | 12 ASCII boards; level 1 = 50 bricks, in bounds | PASS | — | — |
 | Board completion | level 1→2, 32-brick board built, bonus applied once | PASS | — | — |
 | Audio | players constructed, streams load | PASS | — | Playback not audible-verified |
@@ -150,6 +150,26 @@ Spec: `docs/POWERUP_INTERACTIONS.md`
 | Export templates | absent for 4.7.2 | **BLOCKED** | LOW | Deferred — packaging ranks below game feel (§2) |
 
 ---
+
+## Gauntlet — 2026-09-03
+
+Three independent critics, read-only, fresh context, narrow briefs. **All three
+returned FAIL, HIGH confidence.** 23 findings: 3 BLOCKER, 5 HIGH, 10 MEDIUM,
+5 LOW. Twelve are fixed with regression assertions (D-028 … D-039); ten remain
+open and are listed in `docs/DEFECTS.md`.
+
+Two earlier 8-critic runs were killed by session usage limits and produced no
+usable verdicts. They are recorded as **failures**, not as clean results.
+
+What the gauntlet caught that this project's own testing did not:
+
+- A campaign that dead-ended at level 7 — and an analysis of mine that had
+  declared those same boards clean an hour earlier.
+- Power-up collection with no coverage at all, proven by a mutation that left
+  the suite green while making every capsule in the game uncatchable.
+- Two checks that could not fail under any implementation.
+- A documented invariant (the multiball life rule) recorded PASS with no test
+  able to reach it.
 
 ## Harness falsifiability
 

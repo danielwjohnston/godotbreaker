@@ -40,8 +40,8 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
-| B1 | ~50 boards | `DEFAULT.BDS` 20,000 bytes | **12** | **PARTIAL** | **P1** |
-| B2 | Boards as external data | `.BDS` is a data file | hardcoded in GDScript | **MISSING** | **P1** |
+| B1 | ~50 boards | `DEFAULT.BDS` 20,000 bytes | **50** | **DONE** | — |
+| B2 | Boards as external data | `.BDS` is a data file | `boards/campaign.txt` | **DONE** | — |
 | B3 | Board editor | README links one | none | **MISSING** | P3 |
 | B4 | Handcrafted board design | credited to Sarah Welch | 12 handcrafted | **PARTIAL** | P2 |
 
@@ -54,7 +54,7 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
 | C1 | Intro / splash screen | `INTRO.PCX` | none | **MISSING** | P2 |
-| C2 | Main menu | `MAINMENU.PCX` + `.SBK` | `main_menu.gd` exists, **not wired** | **PARTIAL** | **P1** |
+| C2 | Main menu | `MAINMENU.PCX` + `.SBK` | wired; boots to it | **DONE** | — |
 | C3 | High score screen | `HIGHSCOR.PCX` | none | **MISSING** | P2 |
 | C4 | Playfield background art | `MBBKGRND.PCX` | flat colour | **MISSING** | P3 |
 | C5 | Bonus table on title screen | README references it | none | **MISSING** | P2 |
@@ -69,7 +69,7 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
-| D1 | High score table | `SCORE.DAT` (660 bytes) | none | **MISSING** | **P1** |
+| D1 | High score table | `SCORE.DAT` (660 bytes) | persistent top-10 + initials | **DONE** | — |
 | D2 | Name entry on high score | implied by table | none | **MISSING** | P2 |
 | D3 | Campaign progress save | — | `campaign_persistence.gd`, unwired | **PARTIAL** | P2 |
 
@@ -106,7 +106,7 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
-| G1 | Frame-rate independence | README documents 60Hz assumptions and a compat mode | untested (§51) | **UNVERIFIED** | **P1** |
+| G1 | Frame-rate independence | 0.001 px deviation across 30/60/120/144 Hz | **DONE** | — |
 | G2 | Input latency budget | mouse is the defining control | unmeasured (§52) | **UNVERIFIED** | P2 |
 | G3 | Pause | — | yes | **DONE** |
 | G4 | Restart | — | yes | **DONE** |
