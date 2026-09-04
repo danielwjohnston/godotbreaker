@@ -16,6 +16,12 @@ extends Node
 
 const GameScene = preload("res://scenes/game.tscn")
 
+## D-047: the suite used to read AND destroy the player's real saved data under
+## user://, which made it both non-hermetic (a prior play session changed the
+## result) and destructive. Saves are stashed before the run and restored after.
+const USER_SAVES := ["user://dx_ball_scores.json", "user://dx_ball_campaign.save"]
+var _stashed: Dictionary = {}
+
 var game: Node
 var failures: Array[String] = []
 var checks: int = 0
@@ -28,7 +34,30 @@ var seen_horizontal_stall := ""
 var max_observed_speed := 0.0
 
 
+func _stash_user_saves():
+	for p in USER_SAVES:
+		if FileAccess.file_exists(p):
+			var f := FileAccess.open(p, FileAccess.READ)
+			_stashed[p] = f.get_as_text() if f else null
+			f = null
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		else:
+			_stashed[p] = null
+
+func _restore_user_saves():
+	for p in USER_SAVES:
+		var v = _stashed.get(p)
+		if v == null:
+			if FileAccess.file_exists(p):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(p))
+		else:
+			var f := FileAccess.open(p, FileAccess.WRITE)
+			if f:
+				f.store_string(v)
+
 func _ready():
+	# Isolate from real player data BEFORE the game (and its loaders) start.
+	_stash_user_saves()
 	game = GameScene.instantiate()
 	add_child(game)
 	await get_tree().process_frame
@@ -1268,6 +1297,7 @@ func _test_high_scores():
 # -------------------------------------------------------------------- report
 
 func _report():
+	_restore_user_saves()
 	print("\n=== SUMMARY ===")
 	print("checks: %d   failures: %d" % [checks, failures.size()])
 	if failures.is_empty():

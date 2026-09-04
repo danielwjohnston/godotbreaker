@@ -317,7 +317,9 @@ verdicts; they are recorded as failures, not as clean results.
 | D-036 | MEDIUM | **The multiball life rule had ZERO coverage** while being recorded PASS. `_test_life_loss_is_single` opens with `clear_all()`, freeing every extra, so the promotion branch was never executed. Now asserted directly. |
 | D-037 | MEDIUM | **Grab Paddle could not aim.** `rest_on_paddle` snapped the held ball to the paddle centre, so every release fired straight up — the power-up's entire purpose. Offset is now preserved. |
 | D-038 | MEDIUM | **Campaign persistence was broken and uncovered.** JSON object keys are strings; the manager looked them up with ints, so attempts reset to 0 each session. Keys coerced on load; round trip asserted. |
-| D-039 | MEDIUM | **The suite was non-deterministic** — the same command passed and failed on an unchanged repo, because the menu-dismissal click could serve the ball a frame later. Mouse input is now swallowed briefly after the menu closes. |
+| D-039 | MEDIUM | *(superseded in part by D-047 — the residual non-determinism came from real `user://` data, not only the click.)* **The suite was non-deterministic** — the same command passed and failed on an unchanged repo, because the menu-dismissal click could serve the ball a frame later. Mouse input is now swallowed briefly after the menu closes. |
+
+| D-047 | LOW | **CLOSED** — the suite stashed and restored the player's real `user://` saves. It was both non-hermetic (a prior play session changed the result) and destructive. This was the residual cause of the intermittent failure: a run immediately after a play session read that session's saved campaign and high scores. Verified by playing first, then running the suite twice: both pass. |
 
 ## OPEN — from this gauntlet, not yet addressed
 
@@ -331,5 +333,5 @@ verdicts; they are recorded as failures, not as clean results.
 | D-044 | LOW | `each category has a distinct colour` compares only two of the three category pairs. |
 | D-045 | LOW | `names are upper-cased and clamped to 3 chars` submits a name already 3 characters, so clamping is untested. |
 | D-046 | LOW | Board-clear bonus check folds ordinary brick points into the same delta and uses `>=`, so it cannot detect a bonus paid twice. |
-| D-047 | LOW | **The suite is not hermetic** — it reads and destroys the player's real saved data under `user://`. |
+
 | D-048 | LOW | Bounce off a flat brick face is speed-dependent: a dead-perpendicular hit deflects ~23°. |
