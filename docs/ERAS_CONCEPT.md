@@ -1,0 +1,84 @@
+# ERAS — a concept, not a commitment
+
+Status: **DESIGN SKETCH.** Nothing here is implemented. Recorded so the idea
+survives the conversation, and so the cost of each part is visible before anyone
+starts building.
+
+## The premise
+
+DX-Ball debuted in **1996**. Its own ancestry is already a timeline:
+
+    Pong 1972 -> Breakout 1976 -> Arkanoid 1986 -> Megaball 1991 -> DX-Ball 1996
+
+So a campaign that walks forward through visual and mechanical eras is not a
+gimmick bolted onto a breakout game — it is the genre narrating itself.
+
+50 boards divide into **5 eras of 10** with no structural change. The board set
+is already external data with a per-level palette pass, so era is a property the
+generator can already express.
+
+**The structural beat worth protecting:** era 3 is DX-Ball's own. The player
+passes *through* the game being honoured at the exact midpoint, then keeps
+going. Everything before it is where the genre came from; everything after is
+where it went. That is the whole idea in one sentence, and it is free.
+
+## The five eras
+
+| Lv | Era | Look | Mechanics available | Sound |
+|---|---|---|---|---|
+| 1–10 | **1970s** | 1-bit. White on black, no colour. CRT curvature, scanlines, phosphor bleed. | **None.** Paddle and ball only. Ball accelerates as the board empties, as Breakout did. | Single square-wave blip. Two pitches. |
+| 11–20 | **1980s** | 16-colour, hard-edged sprite work, black background, arcade bezel framing. | Capsules appear — the 1986 set only: Expand, Laser (our Shooting Paddle), Multiball, Slow. | Chiptune. Square + triangle, arpeggios. |
+| 21–30 | **1990s** | **Home.** 256-colour, bevelled bricks, Amiga demoscene furniture — copper bars, a sine scroller, dot flags. | The full 18. | Our current G-minor set: sampled-feeling, low, warm. |
+| 31–40 | **2000s** | Early-3D vocabulary in 2D: gradients, specular highlights, bloom, lens flare, particle debris with momentum. | Physical additions — bricks that tumble, chain reactions with force, shockwaves. | Compressed, wide, reverbed. Loudness-war era, deliberately. |
+| 41–50 | **2010s–20s** | Dynamic 2D lighting, soft shadows, volumetrics, chromatic aberration, colour grading. | Rules bend: modifiers that alter the board's own logic rather than the paddle or ball. | Sparse, sub-heavy, sound-designed rather than musical. |
+
+## Honest cost, given what we actually have
+
+Our renderer is `ColorRect` and `Polygon2D`. That constrains what is cheap.
+
+**Cheap — days, not weeks**
+- **Palette per era.** Brick colours already come from `board_generator` per type.
+- **Background per era.** One `ColorRect`/shader behind the playfield.
+- **Audio per era.** `tools/gen_audio.py` is already parameterised by waveform,
+  tuning and envelope. An era argument regenerates the whole set in a new voice.
+  This is the single highest impact-per-effort item on the page.
+- **Mechanic gating per era.** `droppable_now()` already filters the pool by
+  board state. Filtering by era as well is a few lines.
+
+**Moderate**
+- **Post-process per era.** One `CanvasLayer` + `ShaderMaterial` over the
+  playfield: scanlines and barrel distortion for the 70s, dithering for the 80s,
+  bloom for the 00s, aberration and grading for the 10s. One shader, era-indexed
+  uniforms.
+- **Particle behaviour per era.** Existing debris, retuned.
+
+**Expensive — and one is impossible as stated**
+- **Ray tracing is not happening in a 2D Godot game.** But it is also not what
+  the idea needs. Godot's `Light2D` with normal maps, soft shadows and a bloom
+  pass produces the *impression* convincingly, and in 2D that reads better than
+  literal RT would. Worth being straight about: the last era should promise
+  "modern lighting", not "ray traced".
+- **Per-era sprite work.** The real cost. Five distinct visual identities is an
+  artist's job, not a shader's.
+
+## Set pieces, separate from eras
+
+The falling-blocks idea is a **set piece**, not an era — one board where the
+field continuously descends and wraps top to bottom. Mechanically it is close to
+Falling Bricks, which already exists, plus a wrap. That makes it cheap.
+
+One caution, stated once and factually: Tetris is unusually aggressively
+enforced, including on look-and-feel, and the folk tune associated with it has
+public-domain *composition* but not public-domain *arrangements*. A descending
+block field with our own music is fine; a recognisable pastiche is the one place
+in this project where the originality rule (§1) has real teeth.
+
+## What to build first, if anything
+
+**Spike one era, end to end, before committing to five.** Era 1 (1970s) is the
+right choice: it is the most visually distinct, the cheapest to build (removing
+things, not adding), and it tests the hardest question — whether a board with no
+power-ups at all is still fun for ten levels.
+
+If ten power-up-free boards are boring, the whole structure needs rethinking,
+and better to learn that from one era than from five.
