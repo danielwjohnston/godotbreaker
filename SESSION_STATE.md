@@ -36,6 +36,10 @@ on Godot 4.7.2 (Linux headless).
   (bullets surviving a clear), D-051 (shake drew simulation randomness).
 - The 151 legacy checks run under All New and still pass; 92 new checks cover
   the rules module, the Rules screen and Classic.
+- Mutation-tested (7 of 7 caught): wrong paddle zone, one-capsule rule removed,
+  ramp disabled, grid floor removed, Extra Life quirk removed, bounce speed
+  altered, capsule gravity removed. The serve check missed the wrong zone at
+  first (80 and 75 degrees give the same level-5 vector); it now asserts the angle.
 
 ## Current Findings
 
