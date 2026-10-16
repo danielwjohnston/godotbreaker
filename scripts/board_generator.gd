@@ -17,6 +17,10 @@ const BRICK_W := 40.0
 const BRICK_H := 20.0
 const START_X := 80.0
 const START_Y := 60.0
+## Rows a brick may occupy. Row 13 ends at y=340, well above the paddle at 450:
+## the original's 20-row grid likewise ends at y=350 with its paddle at 450, and
+## that grid floor is what stops Falling Bricks reaching the ball-loss line.
+const GRID_ROWS := 14
 
 ## Used only if the data file is missing or empty, so the game still runs.
 const FALLBACK := ["SSSSSSSSSSSS", "SSSSSSSSSSSS", "SSSSSSSSSSSS"]
@@ -92,23 +96,37 @@ func create_board(level: int, bricks_container: Node, game_ref) -> int:
 			if ch == " " or ch == ".":
 				continue
 
-			var brick = BrickScript.new()
-			brick.position = Vector2(
-				START_X + col * BRICK_W + BRICK_W / 2.0,
-				START_Y + row * BRICK_H + BRICK_H / 2.0)
-			bricks_container.add_child(brick)
-
-			match ch:
-				"S": brick.setup("standard", 1, 10, Color(0.90, 0.18, 0.18))
-				"M": brick.setup("multi_hit", 3, 20, Color(0.25, 0.45, 0.95))
-				"E": brick.setup("explosive", 1, 50, Color(1.00, 0.55, 0.15))
-				"I": brick.setup("invulnerable", 9999, 0, Color(0.45, 0.45, 0.50))
-				_:  brick.setup("standard", 1, 10, Color(0.90, 0.18, 0.18))
-
+			spawn_brick(Vector2i(col, row), ch, bricks_container, game_ref)
 			if ch != "I":
 				destructible += 1
 
-			brick.destroyed.connect(game_ref._on_brick_destroyed)
-			brick.damaged.connect(game_ref._on_brick_damaged)
-
 	return destructible
+
+static func cell_center(cell: Vector2i) -> Vector2:
+	return Vector2(START_X + cell.x * BRICK_W + BRICK_W / 2.0,
+		START_Y + cell.y * BRICK_H + BRICK_H / 2.0)
+
+static func cell_of(pos: Vector2) -> Vector2i:
+	return Vector2i(floori((pos.x - START_X) / BRICK_W), floori((pos.y - START_Y) / BRICK_H))
+
+static func in_grid(cell: Vector2i) -> bool:
+	return cell.x >= 0 and cell.x < GRID_COLS and cell.y >= 0 and cell.y < GRID_ROWS
+
+static func spawn_brick(cell: Vector2i, ch: String, bricks_container: Node, game_ref):
+	"""Place one brick on the grid and wire it to the game. Board letters:
+	S standard, M multi-hit, E explosive, I indestructible."""
+	var brick = BrickScript.new()
+	brick.position = cell_center(cell)
+	bricks_container.add_child(brick)
+
+	match ch:
+		"S": brick.setup("standard", 1, 10, BrickScript.STANDARD_COLOR)
+		"M": brick.setup("multi_hit", 3, 20, Color(0.25, 0.45, 0.95))
+		"E": brick.setup("explosive", 1, 50, BrickScript.EXPLOSIVE_COLOR)
+		"I": brick.setup("invulnerable", 9999, 0, Color(0.45, 0.45, 0.50))
+		_:  brick.setup("standard", 1, 10, BrickScript.STANDARD_COLOR)
+
+	brick.destroyed.connect(game_ref._on_brick_destroyed)
+	brick.damaged.connect(game_ref._on_brick_damaged)
+	brick.became_destructible.connect(game_ref._on_brick_became_destructible)
+	return brick

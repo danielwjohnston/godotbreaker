@@ -10,6 +10,12 @@ class_name Brick
 # Grid cell in board_generator is 40x20; leave a 2px gutter so adjacent bricks
 # read as separate blocks rather than one solid mass.
 const BRICK_SIZE := Vector2(38, 18)
+const STANDARD_COLOR := Color(0.90, 0.18, 0.18)
+const EXPLOSIVE_COLOR := Color(1.00, 0.55, 0.15)
+
+## What struck the brick last. Classic scoring and classic capsule launches
+## depend on the source, so every hitter stamps the brick before damaging it.
+enum Hit { NONE, BALL, BULLET, EXPLOSION, DETONATE, LIGHTNING }
 
 var health: int = 1
 var brick_type: String = "standard"
@@ -19,6 +25,13 @@ var max_health: int = 1
 
 var is_destroyed: bool = false
 
+var last_hit_by: int = Hit.NONE
+## Speed level of the ball that struck it (classic scoring is 2 x level).
+var hit_level: int = 5
+## The striking ball's velocity BEFORE it bounced, px/sec. A classic capsule
+## leaves the brick with this velocity's x and half its y.
+var hit_velocity: Vector2 = Vector2.ZERO
+
 var _visual: ColorRect
 var _lit: ColorRect
 var _shade: ColorRect
@@ -26,6 +39,9 @@ var _collision_shape: CollisionShape2D
 
 signal destroyed(brick: Brick)
 signal damaged(brick: Brick)
+## An indestructible brick turned breakable, so it now counts toward clearing
+## the board (classic Zap, Fireball and Multiply can all do this).
+signal became_destructible(brick: Brick)
 
 func _ready():
 	add_to_group("brick")
@@ -99,6 +115,27 @@ func setup(type: String, h: int = 1, p: int = 10, c: Color = Color.RED):
 
 func is_indestructible() -> bool:
 	return brick_type == "invulnerable"
+
+func ignite() -> void:
+	"""Classic Fireball / Multiply: become an explosive charge, whatever it was."""
+	if is_destroyed or brick_type == "explosive":
+		return
+	var was_solid := is_indestructible()
+	setup("explosive", 1, 50, EXPLOSIVE_COLOR)
+	if was_solid:
+		became_destructible.emit(self)
+
+func soften() -> void:
+	"""Classic Zap: indestructible bricks turn breakable, multi-hit bricks go to
+	their last hit."""
+	if is_destroyed:
+		return
+	if is_indestructible():
+		setup("standard", 1, 10, STANDARD_COLOR)
+		became_destructible.emit(self)
+	elif brick_type == "multi_hit" and health > 1:
+		health = 1
+		_refresh_visual()
 
 func take_damage(amount: int = 1) -> bool:
 	"""Apply damage. Returns true if this call destroyed the brick.

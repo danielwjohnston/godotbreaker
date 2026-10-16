@@ -326,8 +326,8 @@ verdicts; they are recorded as failures, not as clean results.
 | ID | Sev | Defect |
 |---|---|---|
 | D-027 | MEDIUM | Re-staging a loss on a just-promoted ball shows unexplained upward motion: position set to y=505 with velocity (0,+320), observed rising 505 → 494.9 → 489.4. Not understood. The no-survivor loss path is covered elsewhere. |
-| D-040 | MEDIUM | **The campaign has no ending** — clearing board 50 re-serves board 50 forever. `get_board_for_level` wraps by design; nothing detects completion. |
-| D-041 | MEDIUM | **Falling Bricks has no floor** — repeated catches push the brick field permanently past the ball-loss line. |
+| D-040 | MEDIUM | **CLOSED** (2026-10-16) — see below. |
+| D-041 | MEDIUM | **CLOSED** (2026-10-16) — see below. |
 | D-042 | MEDIUM | Continuous invariants are asserted once, then sampled for ~563 further frames that are never read. |
 | D-043 | MEDIUM | Shooting Paddle: bullets are counted but never shown to destroy anything. |
 | D-044 | LOW | `each category has a distinct colour` compares only two of the three category pairs. |
@@ -335,3 +335,20 @@ verdicts; they are recorded as failures, not as clean results.
 | D-046 | LOW | Board-clear bonus check folds ordinary brick points into the same delta and uses `>=`, so it cannot detect a bonus paid twice. |
 
 | D-048 | LOW | Bounce off a flat brick face is speed-dependent: a dead-perpendicular hit deflects ~23°. |
+
+## Fixed with the Classic rule set (2026-10-16)
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-040 | MEDIUM | **The campaign had no ending.** Clearing the last board now ends the run with a CAMPAIGN COMPLETE screen and the high-score flow, as the original does after board 50. Asserted: `clearing board 50 ends the game`. |
+| D-041 | MEDIUM | **Falling Bricks had no floor.** Classic Falling Bricks drops one grid row per paddle touch and stops at the grid floor (row 14, y ≤ 340); the remixed slide now settles column by column on the same floor without overlapping. Both asserted. |
+| D-049 | MEDIUM | **The Thru one-damage check depended on the RNG.** A capsule dropped by the FireBall pass could land on the paddle during the Thru pass; a Split catch then put extra, non-piercing balls into the test brick (observed 4 → 1 and 4 → −1). Found while verifying the rule-set refactor. The pierce test now disables drops. |
+| D-050 | LOW | **Bullets fired on the same frame as a clear survived it.** Bullets join the tree by deferred add, so `_clear_falling_powerups()` could not see them. The paddle now tracks its bullets and clears them directly. The first version of the new "click serves and fires" check passed on such leftovers; it now requires exactly the click's two bullets. |
+| D-051 | LOW | **Screen shake drew from the simulation RNG** in `_process`, whose call count per physics step depends on wall-clock time. Shake now has its own RNG. |
+
+## OPEN — found during the Classic work
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-052 | LOW | **The suite is not bit-reproducible run to run** even with D-051 fixed: respawn and transition timers count process time, so two runs of the same code print different scores from the life-loss tests onward. Checks do not depend on exact scores there, but a bit-exact regression diff is not possible yet. |
+| D-053 | LOW | **Remixed Grab release restarts the ball at serve speed** (`launch()` resets the modern speed), which undercuts "hold a fast ball to aim it". Kept, so All New stays exactly the old rules; Classic keeps the speed level, as the original does. |

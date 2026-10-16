@@ -8,6 +8,10 @@ const SIZE := Vector2(3, 9)
 const SPEED := 460.0
 const COLOR := Color(1.0, 0.86, 0.35)
 
+var speed: float = SPEED
+## Classic Thru Brick: destroy every brick in the column, indestructible too.
+var pierce: bool = false
+
 signal hit_brick(brick)
 
 func _ready():
@@ -28,12 +32,17 @@ func _ready():
 	add_child(visual)
 
 func _physics_process(delta: float):
-	position.y -= SPEED * delta
+	position.y -= speed * delta
 	if position.y < -10.0:
 		queue_free()
 
 func _on_body_entered(body):
 	if body is Brick:
+		body.last_hit_by = Brick.Hit.BULLET
+		if pierce:
+			hit_brick.emit(body)
+			body.destroy()
+			return
 		if body.is_indestructible():
 			queue_free()
 			return

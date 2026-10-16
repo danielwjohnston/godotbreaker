@@ -15,6 +15,12 @@ const PADDLE_COLOR := Color(0.85, 0.88, 0.95)
 const GUN_COLOR := Color(1.0, 0.72, 0.3)
 const FIRE_COOLDOWN := 0.14
 const BulletScript = preload("res://scripts/bullet.gd")
+const Rules = preload("res://scripts/rules.gd")
+## Classic guns: one volley per click, no cooldown, but never more than this
+## many bullets in the air.
+const CLASSIC_MAX_BULLETS := 6
+## The original's bullets climb 8 px per frame.
+const CLASSIC_BULLET_SPEED := 480.0
 
 var paddle_width: float = DEFAULT_WIDTH: set = _set_paddle_width
 var target_x: float = PLAYFIELD_WIDTH / 2.0
@@ -34,6 +40,9 @@ var _visual: ColorRect
 var _shadow: ColorRect
 var _lit: ColorRect
 var guns_active: bool = false
+## Classic Thru Brick also lets bullets pass through bricks.
+var bullets_pierce: bool = false
+var _bullets: Array = []
 var _fire_cooldown: float = 0.0
 var _gun_marks: Array = []
 
@@ -142,11 +151,27 @@ func try_fire() -> bool:
 	button to fire bullets at the bricks." This was previously auto-firing on a
 	timer, which is not the reference behaviour.
 	"""
-	if not guns_active or _fire_cooldown > 0.0:
+	if not guns_active:
 		return false
-	_fire_cooldown = FIRE_COOLDOWN
+	if Rules.on("modern_powerups"):
+		if _fire_cooldown > 0.0:
+			return false
+		_fire_cooldown = FIRE_COOLDOWN
+	elif bullets_in_air() + 2 > CLASSIC_MAX_BULLETS:
+		return false
 	_fire()
 	return true
+
+func clear_bullets() -> void:
+	"""Remove every bullet, including ones whose deferred add has not landed."""
+	for b in _bullets:
+		if is_instance_valid(b):
+			b.queue_free()
+	_bullets.clear()
+
+func bullets_in_air() -> int:
+	_bullets = _bullets.filter(func(b): return is_instance_valid(b) and not b.is_queued_for_deletion())
+	return _bullets.size()
 
 func _fire() -> void:
 	var parent := get_parent()
@@ -155,6 +180,10 @@ func _fire() -> void:
 	for side in [-1.0, 1.0]:
 		var b = BulletScript.new()
 		b.position = position + Vector2(side * (paddle_width / 2.0 - 5.0), -PADDLE_HEIGHT)
+		if not Rules.on("modern_powerups"):
+			b.speed = CLASSIC_BULLET_SPEED
+			b.pierce = bullets_pierce
+		_bullets.append(b)
 		# Fired from _physics_process; defer so the Area2D is not inserted
 		# mid-flush.
 		parent.call_deferred("add_child", b)

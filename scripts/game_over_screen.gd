@@ -53,10 +53,13 @@ func _label(text: String, size: int, colour: Color, y: float) -> Label:
 	add_child(l)
 	return l
 
-func show_game_over(score: int, level: int = 1):
+func show_game_over(score: int, level: int = 1, campaign_complete: bool = false):
 	final_score = score
 	final_level = level
 	visible = true
+	_title.text = "CAMPAIGN COMPLETE" if campaign_complete else "GAME OVER"
+	_title.add_theme_color_override("font_color",
+		Color(0.5, 1.0, 0.6) if campaign_complete else Color(1.0, 0.42, 0.42))
 	_score_label.text = "Final Score  %d        Level  %d" % [score, level]
 
 	if high_scores and high_scores.qualifies(score):

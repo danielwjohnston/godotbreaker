@@ -1,5 +1,9 @@
 # POWER-UP SPECIFICATION
 
+> **Scope.** This document specifies the **remixed** power-ups — the
+> `modern_powerups` and `timed_powerups` addons (on in the All New preset).
+> The original's power-ups, which Classic plays by, are in `docs/RULESETS.md`.
+
 Baseline gameplay specification — **not optional embellishment**. The reference
 set is the 18 modifiers shown on the original DX-Ball reference card: 15
 beneficial or situational, 3 explicitly harmful.
