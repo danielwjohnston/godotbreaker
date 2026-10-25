@@ -18,6 +18,11 @@ Not Stage 12; see `GAUNTLET_STATUS.md`.
 Branch `claude/trusting-babbage-cip84e`. Suite: **243 checks, 0 failures, exit 0**
 on Godot 4.7.2 (Linux headless).
 
+**2026-10-25 triage pass (cloud session, no Godot binary available):** merged
+`main` into this branch (one commit: the PR template; no gameplay files touched).
+The headless suite was **not** re-run in this pass, so the 243/0 figure above is
+still the last verified result and dates from the previous session.
+
 ## Completed This Session
 
 - **Reference:** read the decompiled, function-matched reconstruction of
