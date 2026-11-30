@@ -435,3 +435,25 @@ matched to the reference card by what it does and which sound it plays.
 | Board 8 wide × 5 high | 20 × 20 cells of 30 × 15 px |
 
 The full rule set, as implemented, is in `docs/RULESETS.md`.
+
+---
+
+# Addendum 4 — 2026-11-30: re-check against the reconstruction at `d58af82`
+
+429 commits after the `1c3ecbe` read behind Addendum 3. Every gameplay function
+used for the Classic rules was compared old against new: ball rebounds, bonus
+generation and collection, brick hits, Zap, Multiply, the ball and projectile
+frame, Falling Bricks, explosions, round reset/restart, life loss and the
+last-brick fuse. The changes reshape source to match the compiler (C → C++,
+locals packed into structs, scopes split); **none changes a value or a rule.**
+
+New recorded behaviour, all consistent with `docs/RULESETS.md`:
+
+| Observation (DECOMPILED project's own runs) | Agrees with |
+|---|---|
+| A natural last-brick expiry about 55.3 s after the fuse armed, with the ball still on the paddle; score +4 | 40–60 s fuse; runs while the ball is held; a blast scores 4 |
+| Clearing one brick at the start of a board scores 10 | 2 × level 5 |
+| A live campaign state with paddle width **146**; aim fixtures at **219** | Stepwise Expand from a **73 px** base — adopted for Classic (was a 60 px guess) |
+
+Still not available: the paddle sprite itself, so 73 remains an inference.
+

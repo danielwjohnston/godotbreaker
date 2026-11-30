@@ -1596,7 +1596,7 @@ func _classic_reset(cells: Dictionary = {}) -> void:
 	game.score = 0
 	game.classic_drop_chance = 0.0
 	game._last_brick_timer = -1.0
-	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+	game.paddle.paddle_width = game.paddle.base_width()
 	game.paddle.target_x = 320.0
 	game.reset_ball()
 	await get_tree().physics_frame
@@ -1679,6 +1679,17 @@ func _test_rules_screen():
 	menu.close_options()
 	_check("rules screen closes", not menu.options_panel.visible)
 	menu.visible = false
+
+	# A new game must re-read the rules: the paddle is built before settings load.
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+	game._on_menu_arcade()
+	var classic_w: float = game.paddle.paddle_width
+	Rules.apply_preset(Rules.Preset.ALL_NEW)
+	game._on_menu_arcade()
+	var modern_w: float = game.paddle.paddle_width
+	_check("a new game starts at the rule set's paddle width (Classic 73, All New 60)",
+		is_equal_approx(classic_w, 73.0) and is_equal_approx(modern_w, 60.0),
+		"classic %.0f, all new %.0f" % [classic_w, modern_w])
 	Rules.apply_preset(Rules.Preset.CLASSIC)
 
 func _test_classic_ball():
@@ -1801,9 +1812,11 @@ func _test_classic_powerups():
 			T.EXPAND_PADDLE, T.SUPER_SHRINK]:
 		pm.activate_powerup(t)
 		widths.append(int(game.paddle.paddle_width))
-	_check("paddle steps by one base width, max four, shrink halves at base",
-		widths == [120, 180, 240, 240, 180, 120, 60, 30, 60, 30], str(widths))
+	_check("paddle steps by one 73 px base width, max four, shrink halves at base",
+		widths == [146, 219, 292, 292, 219, 146, 73, 36, 73, 36], str(widths))
 	pm.clear_all()
+	_check("clearing effects restores the classic base width",
+		is_equal_approx(game.paddle.paddle_width, 73.0), "%.0f" % game.paddle.paddle_width)
 
 	await _classic_reset({Vector2i(0, 0): "S"})
 	var b = game.ball
@@ -2133,7 +2146,14 @@ func _test_classic_rally():
 	game.launch_ball()
 	_classic_bad = ""
 	for i in range(1800):
-		_autopilot()
+		# Aim off-centre in proportion to the paddle, so the rally sweeps the
+		# same spread of the 8 zones (about 45-135 degrees) whatever the base
+		# width. A fixed 16 px reached only the steepest four on the 73 px
+		# classic paddle, and steep returns clear far fewer bricks.
+		_frame += 1
+		if game.ball.is_active:
+			game.paddle.target_x = game.ball.position.x \
+				+ game.paddle.paddle_width * 0.27 * sin(_frame * 0.07)
 		_sample_classic()
 		await get_tree().physics_frame
 	_check("a classic rally clears a meaningful share of the board",

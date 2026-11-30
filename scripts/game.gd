@@ -225,6 +225,7 @@ func _ready():
 	score_changed.emit(score)
 	lives_changed.emit(lives)
 
+	_apply_rules()
 	build_board()
 	reset_ball()
 	_open_menu()
@@ -246,7 +247,13 @@ func _close_menu():
 	_swallow_click_frames = 3
 	get_tree().paused = false
 
+func _apply_rules():
+	"""Rules can change on the title menu, so every new game re-reads them.
+	The paddle is also built before the saved settings load."""
+	paddle.paddle_width = paddle.base_width()
+
 func _on_menu_new_campaign():
+	_apply_rules()
 	use_campaign_mode = true
 	current_level = 1
 	score = 0
@@ -261,6 +268,7 @@ func _on_menu_new_campaign():
 	_close_menu()
 
 func _on_menu_continue_campaign():
+	_apply_rules()
 	use_campaign_mode = true
 	if campaign_manager:
 		current_level = maxi(campaign_manager.current_level, 1)
@@ -270,6 +278,7 @@ func _on_menu_continue_campaign():
 	_close_menu()
 
 func _on_menu_arcade():
+	_apply_rules()
 	use_campaign_mode = true   # the board set is the content in both modes
 	current_level = 1
 	score = 0

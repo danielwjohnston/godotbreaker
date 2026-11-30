@@ -7,7 +7,16 @@ class_name Paddle
 ## smoothing, no acceleration, no interpolation. The paddle position is written
 ## on the same frame the motion event arrives.
 
+## The remixed rules' paddle, the width their fixed 100/38/24 sizes were
+## designed around.
 const DEFAULT_WIDTH := 60.0
+## The original's paddle is one base width that Expand adds to, up to four. The
+## sprite that sets it is not in the reconstruction, but the widths it records --
+## 146 in a live campaign run, 219 in its own fixtures -- are 2x and 3x of 73,
+## the only integer base from which both are reachable.
+const CLASSIC_BASE_WIDTH := 73.0
+## Four classic base widths (292) must fit.
+const MAX_WIDTH := 300.0
 const PADDLE_HEIGHT := 10.0
 const PlayfieldCfg = preload("res://scripts/playfield.gd")
 const PLAYFIELD_WIDTH := PlayfieldCfg.SIZE.x
@@ -79,7 +88,7 @@ func _ready():
 	_apply_width()
 
 func _set_paddle_width(value: float) -> void:
-	paddle_width = clampf(value, 20.0, 240.0)
+	paddle_width = clampf(value, 20.0, MAX_WIDTH)
 	_apply_width()
 
 func _apply_width() -> void:
@@ -102,6 +111,10 @@ func _apply_width() -> void:
 		_lit.size = Vector2(paddle_width, 2.0)
 		_lit.position = Vector2(-paddle_width / 2.0, -PADDLE_HEIGHT / 2.0)
 	_position_gun_marks()
+
+static func base_width() -> float:
+	"""The width a fresh paddle starts at under the rules now in force."""
+	return DEFAULT_WIDTH if Rules.on("modern_powerups") else CLASSIC_BASE_WIDTH
 
 func min_x() -> float:
 	return paddle_width / 2.0

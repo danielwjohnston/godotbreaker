@@ -15,13 +15,17 @@ Not Stage 12; see `GAUNTLET_STATUS.md`.
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **243 checks, 0 failures, exit 0**
-on Godot 4.7.2 (Linux headless).
+Branch `claude/trusting-babbage-cip84e`. Suite: **245 checks, 0 failures, exit 0**
+on Godot 4.7.2 (Linux headless), two consecutive runs on 2026-11-30.
 
-**2026-10-25 triage pass (cloud session, no Godot binary available):** merged
-`main` into this branch (one commit: the PR template; no gameplay files touched).
-The headless suite was **not** re-run in this pass, so the 243/0 figure above is
-still the last verified result and dates from the previous session.
+**2026-10-25 triage pass:** merged `main` into this branch (one commit: the PR
+template; no gameplay files touched). The suite was not re-run then; the
+2026-11-30 runs above cover the merged branch.
+
+**2026-11-30 re-check of the reconstruction** (`d58af82`, 429 commits on): no
+rule changed. Its recorded paddle widths (146 live, 219 in fixtures) imply a
+73 px base, so Classic now uses 73 (All New keeps 60). See
+`docs/DXBALL_REFERENCE.md` Addendum 4.
 
 ## Completed This Session
 

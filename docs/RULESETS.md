@@ -63,6 +63,8 @@ Each row is what turning the addon ON changes, relative to Classic.
 - **Speed ramp.** Every wall or brick strike counts. On a paddle touch, if the
   count is over 40, the level rises by one (max 9) and the count resets.
 - **Bounces** only flip the sign of dx or dy, so the components survive exactly.
+- **Paddle.** Base width **73 px** (inferred — see the deviations table), at
+  y = 450. Expand steps it to 146, 219, 292.
 - **Grab.** The ball is held where it lands, no further out than 80 % of the
   half-width, and keeps its level through the release.
 
@@ -73,8 +75,8 @@ No timers. Every lasting effect ends when a life is lost or the board changes.
 | Capsule | Original behaviour |
 |---|---|
 | Expand Paddle | Below base width → base; otherwise + one base width, max 4×. |
-| Shrink Paddle | At or below base → half base; otherwise − one base width. |
-| Super Shrink | Half the base width. |
+| Shrink Paddle | At or below base → half base, rounded down (36 px); otherwise − one base width. |
+| Super Shrink | Half the base width, rounded down (36 px). |
 | Grab Paddle | Every paddle touch holds the ball; click releases. |
 | Shooting Paddle | Each click fires a pair, if that keeps ≤ 6 bullets in the air. Bullets 8 px/frame. A click on a parked ball serves **and** fires. |
 | Kill Paddle | Lose a life. |
@@ -143,7 +145,7 @@ Deliberate or not yet done. None of them is hidden by a toggle.
 |---|---|---|
 | Brick grid | 20 × 20 cells of 30 × 15 px | 12 × 14 cells of 40 × 20 px — our boards are authored for it |
 | Board content | `DEFAULT.BDS` layouts | Our own 50 boards (not copied) |
-| Paddle base width | Stored in the original's sprite file (not available) | 60 px |
+| Paddle base width | Stored in the original's sprite file (not available) | **73 px, inferred**: the reconstruction records 146 in a live run and 219 in its fixtures, 2× and 3× of 73 — the only integer base from which both are reachable. The remixed rules keep 60. |
 | Brick types | Also invisible bricks (revealed by a hit or by Zap) and bricks that turn indestructible when hit | Not implemented yet |
 | Last-brick fuse | Wall-clock time, rising "voltage" hum | Game time (stops on pause); no hum yet |
 | Capsule catch | Paddle box inset 5 px each side | Full paddle width |

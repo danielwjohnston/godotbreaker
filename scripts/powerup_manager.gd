@@ -154,7 +154,7 @@ func _activate_classic(powerup_type: int) -> void:
 			# The original releases a held ball before resizing.
 			game.launch_ball()
 			_cancel_group(powerup_type, PADDLE_WIDTH_GROUP)
-			paddle.paddle_width = classic_width(powerup_type, paddle.paddle_width, paddle.DEFAULT_WIDTH)
+			paddle.paddle_width = classic_width(powerup_type, paddle.paddle_width, paddle.base_width())
 		T.GRAB_PADDLE:
 			_set_all_balls("grab_enabled", true)
 		T.SHOOTING_PADDLE:
@@ -180,7 +180,8 @@ func _activate_classic(powerup_type: int) -> void:
 
 static func classic_width(powerup_type: int, width: float, base: float) -> float:
 	"""The original steps the paddle by one base width (max four), and shrinks
-	to half the base once it is at or below the base."""
+	to half the base once it is at or below the base. Its widths are integers,
+	so the half rounds down (73 -> 36)."""
 	var T = PowerUpScript.Type
 	match powerup_type:
 		T.EXPAND_PADDLE:
@@ -189,10 +190,10 @@ static func classic_width(powerup_type: int, width: float, base: float) -> float
 			return minf(width + base, base * CLASSIC_MAX_WIDTHS)
 		T.SHRINK_PADDLE:
 			if width <= base:
-				return base / 2.0
+				return floorf(base / 2.0)
 			return width - base
 		T.SUPER_SHRINK:
-			return base / 2.0
+			return floorf(base / 2.0)
 	return width
 
 func _activate_remixed(powerup_type: int) -> void:
@@ -278,7 +279,7 @@ func end_effect(powerup_type: int):
 
 	match powerup_type:
 		T.EXPAND_PADDLE, T.SHRINK_PADDLE, T.SUPER_SHRINK:
-			paddle.paddle_width = paddle.DEFAULT_WIDTH
+			paddle.paddle_width = paddle.base_width()
 		T.GRAB_PADDLE:
 			_set_all_balls("grab_enabled", false)
 		T.SHOOTING_PADDLE:
@@ -433,7 +434,7 @@ func clear_all():
 	extra_balls.clear()
 
 	if is_instance_valid(paddle):
-		paddle.paddle_width = paddle.DEFAULT_WIDTH
+		paddle.paddle_width = paddle.base_width()
 		paddle.set_guns_active(false)
 		paddle.bullets_pierce = false
 	if is_instance_valid(ball):
