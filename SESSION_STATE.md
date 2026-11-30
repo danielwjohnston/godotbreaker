@@ -64,7 +64,16 @@ rule changed. Its recorded paddle widths (146 live, 219 in fixtures) imply a
 godot --headless res://scenes/test_runner.tscn        # 243 checks, exit 0
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
+godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
+godot --headless --path . --export-release "Windows" build/Windows/DX-Ball.exe
+godot --headless --path . --export-release "Linux" build/Linux/DX-Ball.x86_64
 ```
+
+Exports need the 4.7.2 export templates installed. Presets pack
+`boards/*.txt` explicitly: the default filter takes resources only, and the
+first export shipped without the campaign (it fell back to one placeholder
+board). The universal macOS build needs `import_etc2_astc` on, and is ad-hoc
+signed only (not notarized).
 
 Controls: mouse = paddle · click/SPACE = serve, release grab, fire guns ·
 ESC/P = pause · R = restart · Q = quit
@@ -98,4 +107,6 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Blockers
 
-- macOS export templates for 4.7.2 absent (Stage 12 only, deliberately deferred).
+- None for builds: Windows, Linux and universal macOS exports work from Linux
+  (2026-11-30, pre-release `v0.1.0-preview.1`). Proper macOS signing and
+  notarization would need an Apple Developer ID.
