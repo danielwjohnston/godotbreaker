@@ -325,8 +325,8 @@ func _fit_window_to_screen():
 	"""Open at the largest quarter-step multiple of 640x480 that fits the
 	screen. A fixed 1280x960 window ran off a laptop screen 900 px tall; a
 	1440x900 display now gets 960x720, a 1080p one 1280x960."""
-	if DisplayServer.get_name() == "headless":
-		return
+	if DisplayServer.get_name() == "headless" or PlayfieldCfg.web:
+		return   # a browser sizes the canvas to the page
 	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
 		return
 	var screen := DisplayServer.window_get_current_screen()
@@ -351,10 +351,16 @@ func _update_mouse_mode():
 	"""Hide the cursor and keep it inside the window while playing: the paddle
 	follows the mouse, so a cursor that strays past the window edge loses the
 	paddle mid-rally. Menus, pause and game over get the cursor back."""
-	var wanted := Input.MOUSE_MODE_CONFINED_HIDDEN if is_playing() \
-		else Input.MOUSE_MODE_VISIBLE
+	var wanted := cursor_mode(is_playing())
 	if Input.mouse_mode != wanted:
 		Input.mouse_mode = wanted
+
+static func cursor_mode(playing: bool) -> Input.MouseMode:
+	if not playing:
+		return Input.MOUSE_MODE_VISIBLE
+	# A browser cannot confine the pointer: Godot refuses, and as the mode then
+	# never matches, it was retried -- and logged -- every frame.
+	return Input.MOUSE_MODE_HIDDEN if PlayfieldCfg.web else Input.MOUSE_MODE_CONFINED_HIDDEN
 
 func _notification(what: int):
 	# Switching away mid-rally must not cost a life: pause instead.
@@ -432,7 +438,8 @@ func _input(event: InputEvent):
 				_toggle_pause()
 				return
 			KEY_Q:
-				get_tree().quit()
+				if not PlayfieldCfg.web:   # a tab is closed, not quit
+					get_tree().quit()
 				return
 			KEY_F5:
 				# The original's keys: F5 next tune, F6 music off/on.

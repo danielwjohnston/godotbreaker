@@ -6,8 +6,8 @@
 DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
 `docs/FEATURE_PARITY.md` has every row DONE except the original's own sprite
 art, fonts and themes (deliberately not copied) and G2 (input latency,
-unmeasured). The GitHub release must be published by the owner: this session
-type may not create releases.
+unmeasured). Releases are published by `.github/workflows/release.yml` when the
+owner pushes a `v*` tag; the owner published `v0.1.0-alpha.1` from `main`.
 
 ## Current Stage
 
@@ -15,11 +15,21 @@ type may not create releases.
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **292 checks, 0 failures** on
+Branch `claude/trusting-babbage-cip84e`. Suite: **297 checks, 0 failures** on
 Godot 4.7.2 (Linux headless), 2026-12-01. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
+
+**2026-12-01 — the published release:**
+- `v0.1.0-alpha.1` (published by the owner from `main`) checked: all five
+  downloads match `SHA256SUMS.txt`; the Linux build played with real X input
+  (title, Arcade Mode, serve, bricks broken, game over); the web build and the
+  live Pages site played in Chromium.
+- That play-through found D-058: the browser build logged an error every frame
+  (pointer confinement is refused in a browser) and its Quit froze the canvas.
+  Fixed here; a web export of this branch plays in Chromium with no errors.
+- Version 1.0.0 in `project.godot` and every export preset.
 
 **2026-12-01 — finishing the port:**
 - Original brick types: invisible (`V`) and hardening (`R`), in boards 30+/34+.
@@ -71,12 +81,13 @@ the data packed inside the Windows and macOS builds.
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 243 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 297 checks, exit 0
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
 godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
-godot --headless --path . --export-release "Windows" build/Windows/DX-Ball.exe
+godot --headless --path . --export-release "Windows Desktop" build/Windows/DX-Ball.exe
 godot --headless --path . --export-release "Linux" build/Linux/DX-Ball.x86_64
+godot --headless --path . --export-release "Web" build/Web/index.html
 ```
 
 Exports need the 4.7.2 export templates installed. Presets pack
@@ -99,7 +110,8 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Next Actions
 
-1. Owner: publish release `v1.0.0` (this session cannot create releases).
+1. Owner: after merging, push tag `v1.0.0`; the release workflow builds and
+   publishes it. (This session may not create releases or push tags.)
 2. Launch the Windows and macOS builds on real hardware once; play a board by hand.
 3. D-052 — make timers count physics time so the suite is bit-reproducible.
 4. Re-run the gauntlet (three critics) on the two rule sets.
@@ -116,6 +128,6 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Blockers
 
-- Publishing the GitHub release: this cloud session type is refused (HTTP 403);
-  the owner publishes it. Builds: Windows, Linux and universal macOS export from
+- Publishing a GitHub release: this cloud session type is refused (HTTP 403);
+  the owner pushes the tag and the release workflow does the rest. Builds: Windows, Linux and universal macOS export from
   Linux. Proper macOS signing and notarization would need an Apple Developer ID.

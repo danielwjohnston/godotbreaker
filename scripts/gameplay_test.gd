@@ -127,6 +127,7 @@ func _ready():
 	await _test_classic_rally()
 	await _test_combo_rally()
 	await _test_campaign_ends()
+	await _test_web_build()
 
 	_report()
 
@@ -2557,3 +2558,35 @@ func _report():
 			print("  - %s" % f)
 		print("\nRESULT: FAIL\n")
 		get_tree().quit(1)
+
+func _test_web_build():
+	print("[web build]  (a browser tab cannot confine the pointer or quit)")
+	var was_web: bool = Playfield.web
+	Playfield.web = false
+	_check("desktop: the cursor is confined and hidden in play",
+		game.cursor_mode(true) == Input.MOUSE_MODE_CONFINED_HIDDEN)
+	Playfield.web = true
+	_check("web: the cursor is only hidden in play (confining is refused there)",
+		game.cursor_mode(true) == Input.MOUSE_MODE_HIDDEN)
+	_check("web: menus get the cursor back", game.cursor_mode(false) == Input.MOUSE_MODE_VISIBLE)
+
+	var menu = load("res://scripts/main_menu.gd").new()
+	add_child(menu)
+	var texts: Array = []
+	for c in menu.get_children():
+		if c is Button:
+			texts.append(c.text)
+	_check("web: the title menu has no Quit button", "Board Editor" in texts and not ("Quit" in texts),
+		str(texts))
+	menu.queue_free()
+
+	# Q in play must not stop the engine: in a tab that only freezes the canvas.
+	# (Were it ignored, the suite would end here without a result.)
+	game._on_menu_arcade()
+	await get_tree().physics_frame
+	_press(KEY_Q)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("web: Q in play does not quit (a quit would end the suite before this line)", true)
+	Playfield.web = was_web
+
