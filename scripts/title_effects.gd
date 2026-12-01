@@ -9,7 +9,7 @@ const SCROLL_TEXT := "DX-BALL  --  the original's rules, in Godot  --  "\
 	+ "choose Classic, Combo or All New under Rules & Addons  --  "\
 	+ "catch blue capsules, dodge red ones, think twice about grey  --  "\
 	+ "the faster the ball, the more each brick is worth  --  "\
-	+ "F5 next tune, F6 music off  --  P pauses  --  "\
+	+ "F5 next tune, F6 music off, F7 sound off  --  P pauses  --  "\
 	+ "Ctrl-F1 or the Board Editor button builds your own boards  --  "
 const SCROLL_SPEED := 70.0
 const SCROLL_Y := 462.0
