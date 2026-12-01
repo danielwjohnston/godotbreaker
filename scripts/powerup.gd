@@ -24,6 +24,8 @@ const PlayfieldCfg = preload("res://scripts/playfield.gd")
 const Rules = preload("res://scripts/rules.gd")
 ## Classic capsules gain 1 px/frame of fall speed every 21 frames at 60 fps.
 const CLASSIC_GRAVITY := 60.0 * 60.0 / 21.0
+## The original's catch box is the paddle minus 5 px at each end.
+const CLASSIC_CATCH_INSET := 5.0
 ## Just past the floor, wherever the floor is.
 const DESPAWN_Y := PlayfieldCfg.SIZE.y + 20.0
 
@@ -164,11 +166,28 @@ func _physics_process(delta: float):
 			velocity.y = absf(velocity.y)
 	if position.y > DESPAWN_Y:
 		queue_free()
+		return
+	# Classic catch: checked every frame while touching, because a capsule that
+	# first grazes a paddle end may slide onto it.
+	if not Rules.on("straight_capsules"):
+		for body in get_overlapping_bodies():
+			if body.is_in_group("paddle") and _within_catch(body):
+				_collect()
+				return
+
+func _within_catch(paddle) -> bool:
+	var reach: float = paddle.paddle_width / 2.0 - CLASSIC_CATCH_INSET + CAPSULE_SIZE.x / 2.0
+	return absf(position.x - paddle.position.x) <= reach
+
+func _collect():
+	is_falling = false
+	collected.emit(powerup_type)
+	queue_free()
 
 func _on_body_entered(body):
 	if not is_falling:
 		return
-	if body.is_in_group("paddle"):
-		is_falling = false
-		collected.emit(powerup_type)
-		queue_free()
+	# The straight-falling (remixed) capsule is caught on any paddle contact;
+	# the classic one waits for _physics_process's inset check.
+	if body.is_in_group("paddle") and Rules.on("straight_capsules"):
+		_collect()

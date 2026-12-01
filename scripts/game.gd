@@ -52,6 +52,10 @@ const CLASSIC_FLAT_POINTS := 4
 ## random 40-60 s.
 const LAST_BRICK_MIN := 40.0
 const LAST_BRICK_MAX := 60.0
+## Classic blasts spread a step at a time: an exploding brick sets off its
+## neighbours this many frames later (the original's explosion animation reaches
+## that point after 3 frames, and requests are serviced on the next one).
+const CLASSIC_BLAST_FRAMES := 4
 ## The original's drop table: one roll in 19. Slots 0 and 1 are Extra Life and
 ## Level Warp one time in five; the other four times they are Kill Paddle.
 ## Expand has two slots (10 and 14). See docs/RULESETS.md.
@@ -134,6 +138,10 @@ var falling_bricks_active: bool = false
 var _stall_timer: float = 0.0
 ## Seconds until lightning takes the last brick; negative while unarmed.
 var _last_brick_timer: float = -1.0
+## The fuse's full length, so the hum can rise across it.
+var _last_brick_fuse: float = 0.0
+## Classic blasts waiting to go off: [{position, frames}].
+var _pending_blasts: Array = []
 ## Capsules in flight, including ones whose deferred add has not landed yet --
 ## the classic one-at-a-time rule must count those too.
 var _capsules: Array = []
@@ -420,6 +428,8 @@ func _toggle_pause():
 func build_board():
 	is_board_complete_flag = false
 	_clear_falling_powerups()
+	_pending_blasts.clear()
+	_last_brick_timer = -1.0
 	for child in bricks_container.get_children():
 		child.queue_free()
 	bricks_remaining = board_generator.create_board(current_level, bricks_container, self)
@@ -472,6 +482,8 @@ func _physics_process(_delta: float):
 	if falling_bricks_active and Rules.on("modern_powerups"):
 		_slide_bricks_down(_delta)
 
+	_tick_pending_blasts()
+
 	if Rules.on("quick_lightning"):
 		_tick_stall_timer(_delta)
 	else:
@@ -495,6 +507,39 @@ func _slide_bricks_down(delta: float):
 		for brick in col:
 			brick.position.y = minf(brick.position.y + FALLING_BRICKS_SPEED * delta, limit)
 			limit = brick.position.y - BoardGeneratorScript.BRICK_H
+
+func _tick_pending_blasts():
+	"""Set off classic blasts whose delay has run out. Each one may queue the
+	next step of its chain, so a chain ripples outward instead of going off at
+	once."""
+	if _pending_blasts.is_empty():
+		return
+	var due: Array = []
+	for blast in _pending_blasts:
+		blast["frames"] -= 1
+		if blast["frames"] <= 0:
+			due.append(blast)
+	for blast in due:
+		_pending_blasts.erase(blast)
+		_explosion_queue.append(blast["position"])
+	if not due.is_empty():
+		_resolve_explosions()
+		if bricks_remaining <= 0 and not _resolving_explosions:
+			_board_complete()
+
+func _update_fuse_hum():
+	"""The classic last-brick fuse hums, fading in as it burns down. Anything
+	that ends the fuse -- a strike, another brick count, a lost life, the board
+	or the game ending -- silences it."""
+	if audio_manager == null:
+		return
+	var burning := _last_brick_timer >= 0.0 and _last_brick_fuse > 0.0 \
+		and not Rules.on("quick_lightning") and bricks_remaining == 1 \
+		and not is_board_complete_flag and not is_game_over and not awaiting_menu
+	if burning:
+		audio_manager.set_voltage(1.0 - _last_brick_timer / _last_brick_fuse)
+	else:
+		audio_manager.stop_voltage()
 
 func _drop_bricks_one_row():
 	"""Classic Falling Bricks: on every paddle touch, each brick with an empty
@@ -531,6 +576,7 @@ func _tick_last_brick(delta: float):
 		return
 	if _last_brick_timer < 0.0:
 		_last_brick_timer = rng.randf_range(LAST_BRICK_MIN, LAST_BRICK_MAX)
+		_last_brick_fuse = _last_brick_timer
 		return
 	_last_brick_timer -= delta
 	if _last_brick_timer > 0.0:
@@ -645,8 +691,11 @@ func lose_life():
 	lives_changed.emit(lives)
 	audio_manager.play_life_lost()
 	powerup_manager.clear_all()
-	# The original clears every capsule and bullet with the paddle.
+	# The original clears every capsule, bullet and pending blast with the
+	# paddle, and the last-brick fuse starts again from scratch.
 	_clear_falling_powerups()
+	_pending_blasts.clear()
+	_last_brick_timer = -1.0
 
 	if lives <= 0:
 		_game_over()
@@ -909,7 +958,10 @@ func _on_brick_destroyed(brick):
 	shake_screen(minf(brick.points / 10.0, 6.0))
 
 	if brick.brick_type == "explosive":
-		_explosion_queue.append(brick.position)
+		if Rules.on("modern_powerups"):
+			_explosion_queue.append(brick.position)
+		else:
+			_pending_blasts.append({"position": brick.position, "frames": CLASSIC_BLAST_FRAMES})
 		audio_manager.play_explosion()
 
 	_maybe_drop_capsule(brick)
@@ -1155,6 +1207,7 @@ func _process(delta):
 	if _swallow_click_frames > 0:
 		_swallow_click_frames -= 1
 	_update_mouse_mode()
+	_update_fuse_hum()
 
 	if shake_intensity > 0.0:
 		shake_intensity = move_toward(shake_intensity, 0.0, shake_decay * delta * maxf(shake_intensity, 1.0))

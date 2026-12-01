@@ -119,6 +119,7 @@ func _ready():
 	await _test_classic_drops()
 	await _test_classic_scoring()
 	await _test_original_brick_types()
+	await _test_classic_finish_details()
 	await _test_classic_antistall()
 	await _test_falling_bricks_floor()
 	await _test_classic_rally()
@@ -1933,7 +1934,8 @@ func _test_classic_board_powerups():
 		ring[c] = "S"
 	await _classic_reset(ring)
 	game.set_off_exploding()   # directly: catching it would add the +100 catch bonus
-	await get_tree().physics_frame
+	for i in range(12):        # classic blasts land a few frames apart
+		await get_tree().physics_frame
 	_check("a blast takes all eight neighbours, indestructible included",
 		_live_bricks().size() == 1 and _brick_at(Vector2i(0, 0)) != null,
 		"%d bricks left" % _live_bricks().size())
@@ -2081,6 +2083,8 @@ func _test_classic_scoring():
 		"score %d" % game.score)
 	game.score = 0
 	hit.call(Vector2i(5, 5), H.BALL, 5)
+	for i in range(12):        # let the blast reach its neighbours
+		await get_tree().physics_frame
 	_check("an explosive scores the hit, its blast, and 4 per neighbour (10+4+4+4)",
 		game.score == 22, "score %d" % game.score)
 
@@ -2158,6 +2162,81 @@ func _test_original_brick_types():
 	last.take_damage(1)
 	_check("hardening the last brick clears the board", game.is_board_complete_flag)
 	game.is_board_complete_flag = false   # cancels the pending transition
+
+func _test_classic_finish_details():
+	print("[classic: details]  (blast steps, catch box, fireball look, fuse hum)")
+	var H = load("res://scripts/brick.gd").Hit
+	await _classic_reset({Vector2i(5, 5): "E", Vector2i(6, 5): "E", Vector2i(7, 5): "S",
+		Vector2i(0, 0): "S"})
+	var first = _brick_at(Vector2i(5, 5))
+	first.last_hit_by = H.BALL
+	first.take_damage(1)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var after_2 := _brick_at(Vector2i(6, 5)) != null
+	for i in range(4):
+		await get_tree().physics_frame
+	var after_6 := [_brick_at(Vector2i(6, 5)) != null, _brick_at(Vector2i(7, 5)) != null]
+	for i in range(8):
+		await get_tree().physics_frame
+	var after_14 := _brick_at(Vector2i(7, 5)) != null
+	_check("a blast chain spreads a step every few frames, not all at once",
+		after_2 and not after_6[0] and after_6[1] and not after_14,
+		"neighbour alive at 2 frames=%s; at 6 frames neighbour=%s next=%s; next at 14=%s"
+			% [after_2, after_6[0], after_6[1], after_14])
+
+	# Catch box: the paddle minus 5 px at each end.
+	await _classic_reset({Vector2i(0, 0): "S"})
+	game.ball.is_parked = false
+	game.ball.is_active = false
+	var p = game.paddle
+	await get_tree().physics_frame
+	var half: float = p.paddle_width / 2.0
+	var results := []
+	for offset in [half + 12.0, half - 2.0]:   # grazing the end / inside the box
+		var lives0: int = game.lives
+		var cap = PU.new()
+		cap.setup(PU.Type.EXTRA_LIFE)
+		cap.position = Vector2(p.position.x + offset, p.position.y - 40.0)
+		cap.launch(Vector2(0, 120))
+		cap.collected.connect(game.powerup_manager.activate_powerup)
+		game.playfield.add_child(cap)
+		for i in range(60):
+			await get_tree().physics_frame
+			if not is_instance_valid(cap):
+				break
+		results.append(game.lives > lives0)
+		if is_instance_valid(cap):
+			cap.queue_free()
+	_check("a capsule grazing the paddle's last 5 px is not caught; one inside is",
+		results == [false, true], "graze caught=%s, inside caught=%s" % results)
+
+	game.powerup_manager.activate_powerup(PU.Type.FIREBALL)
+	var b = game.ball
+	_check("a fireball looks like fire and trails flame",
+		b._disc.color == Ball.FIRE_LIGHT and b._flames.emitting)
+	game.powerup_manager.clear_all()
+	_check("and looks normal again once the effect ends",
+		b._disc.color == Ball.BALL_LIGHT and not b._flames.emitting)
+
+	# The fuse hum fades in as the last brick's fuse burns down.
+	await _classic_reset({Vector2i(1, 1): "S"})
+	for i in range(4):
+		await get_tree().physics_frame
+	var am = game.audio_manager
+	var quiet: float = am.voltage_player.volume_db
+	_check("one brick left: the fuse hums", am.is_voltage_playing(), "%.1f dB" % quiet)
+	game._last_brick_timer = game._last_brick_fuse * 0.1
+	for i in range(2):
+		await get_tree().physics_frame
+	var loud: float = am.voltage_player.volume_db
+	_check("the hum grows louder as the fuse burns down", loud > quiet + 20.0,
+		"%.1f dB -> %.1f dB" % [quiet, loud])
+	game._last_brick_timer = 0.001
+	for i in range(3):
+		await get_tree().physics_frame
+	_check("the strike silences it", not am.is_voltage_playing())
+	game.is_board_complete_flag = false
 
 func _test_classic_antistall():
 	print("[classic: anti-stall]  (last brick: lightning after 40-60 s; 300 strikes: zap)")

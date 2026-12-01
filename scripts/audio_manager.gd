@@ -14,6 +14,8 @@ var game_over_player: AudioStreamPlayer
 var gunfire_player: AudioStreamPlayer
 var zap_player: AudioStreamPlayer
 var paddle_explode_player: AudioStreamPlayer
+## The last-brick fuse hum: looped, faded in as the fuse burns down.
+var voltage_player: AudioStreamPlayer
 
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -32,6 +34,12 @@ func _ready():
 	gunfire_player = _create_player("res://audio/gunfire.wav")
 	zap_player = _create_player("res://audio/zap.wav")
 	paddle_explode_player = _create_player("res://audio/paddle_explode.wav")
+	voltage_player = _create_player("res://audio/voltage.wav")
+	var hum = voltage_player.stream
+	if hum is AudioStreamWAV:
+		hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		hum.loop_begin = 0
+		hum.loop_end = int(hum.get_length() * hum.mix_rate)
 
 func _create_player(path: String) -> AudioStreamPlayer:
 	var player = AudioStreamPlayer.new()
@@ -73,6 +81,25 @@ func play_gunfire():
 
 func play_zap():
 	if zap_player: zap_player.play()
+
+func set_voltage(level: float):
+	"""Play the fuse hum at `level` 0..1: from near-silent to full, rising a
+	little in pitch, as the original's did over its countdown."""
+	if voltage_player == null or voltage_player.stream == null:
+		return
+	var t := clampf(level, 0.0, 1.0)
+	voltage_player.volume_db = lerpf(-36.0, 0.0, t)
+	voltage_player.pitch_scale = lerpf(0.9, 1.25, t)
+	voltage_player.stream_paused = get_tree().paused
+	if not voltage_player.playing:
+		voltage_player.play()
+
+func stop_voltage():
+	if voltage_player and voltage_player.playing:
+		voltage_player.stop()
+
+func is_voltage_playing() -> bool:
+	return voltage_player != null and voltage_player.playing
 
 func play_paddle_explode():
 	if paddle_explode_player: paddle_explode_player.play()

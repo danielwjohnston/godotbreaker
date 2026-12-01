@@ -19,6 +19,9 @@ const RADIUS := 5.0
 ## geometry -- no reference artwork is copied.
 const BALL_LIGHT := Color(0.96, 0.96, 0.94)
 const BALL_DARK := Color(0.86, 0.16, 0.16)
+## A fireball, in either rule set, looks the part and trails flame.
+const FIRE_LIGHT := Color(1.0, 0.82, 0.30)
+const FIRE_DARK := Color(0.95, 0.30, 0.05)
 const BALL_SEGMENTS := 24
 
 ## How the ball treats destructible bricks.
@@ -78,7 +81,7 @@ var bounce_count: int = 0
 ## Wall and brick strikes since the paddle last touched the ball.
 var stall_bounces: int = 0
 ## Classic Fireball: every brick touched becomes an explosive and goes off.
-var classic_fire: bool = false
+var classic_fire: bool = false: set = _set_classic_fire
 ## Classic Thru Brick: passes through every brick, indestructible ones too,
 ## destroying each outright.
 var classic_thru: bool = false
@@ -110,7 +113,7 @@ var is_active: bool = false
 ## paddle waiting to be served. Distinct from `not is_active`, which is also
 ## true during the post-death pause before the next ball is served.
 var is_parked: bool = false
-var pierce_mode: int = Pierce.NONE
+var pierce_mode: int = Pierce.NONE: set = _set_pierce_mode
 ## Grab Paddle: the ball sticks to the paddle on contact so the player can aim.
 var grab_enabled: bool = false
 ## Where on the paddle the ball is held, as an offset from the paddle centre.
@@ -165,6 +168,55 @@ static func _circle_points(radius: float, segments: int) -> PackedVector2Array:
 		pts.append(Vector2(cos(a), sin(a)) * radius)
 	return pts
 
+var _disc: Polygon2D
+var _wedges: Array = []
+var _flames: CPUParticles2D
+
+func _set_classic_fire(value: bool) -> void:
+	classic_fire = value
+	_refresh_look()
+
+func _set_pierce_mode(value: int) -> void:
+	pierce_mode = value
+	_refresh_look()
+
+func is_fiery() -> bool:
+	return classic_fire or pierce_mode == Pierce.FIRE
+
+func _refresh_look() -> void:
+	if _disc == null:
+		return
+	var fire := is_fiery()
+	_disc.color = FIRE_LIGHT if fire else BALL_LIGHT
+	for w in _wedges:
+		w.color = FIRE_DARK if fire else BALL_DARK
+	if _flames:
+		_flames.emitting = fire
+
+func _build_flames() -> void:
+	"""Embers shed behind a fireball, as the original's fire ball did."""
+	_flames = CPUParticles2D.new()
+	_flames.name = "Flames"
+	_flames.emitting = false
+	_flames.amount = 18
+	_flames.lifetime = 0.35
+	_flames.local_coords = false
+	_flames.emission_shape = CPUParticles2D.EMISSION_SHAPE_SPHERE
+	_flames.emission_sphere_radius = RADIUS * 0.8
+	_flames.direction = Vector2(0, -1)
+	_flames.spread = 180.0
+	_flames.gravity = Vector2(0, -30)
+	_flames.initial_velocity_min = 4.0
+	_flames.initial_velocity_max = 18.0
+	_flames.scale_amount_min = 1.5
+	_flames.scale_amount_max = 3.0
+	var ramp := Gradient.new()
+	ramp.set_color(0, Color(1.0, 0.85, 0.35, 0.9))
+	ramp.set_color(1, Color(0.9, 0.15, 0.0, 0.0))
+	_flames.color_ramp = ramp
+	add_child(_flames)
+	move_child(_flames, 0)
+
 func _build_checkered_disc() -> void:
 	"""Round, two-tone ball.
 
@@ -190,6 +242,7 @@ func _build_checkered_disc() -> void:
 	disc.color = BALL_LIGHT
 	disc.polygon = _circle_points(RADIUS, BALL_SEGMENTS)
 	spinner.add_child(disc)
+	_disc = disc
 
 	# Two opposing quadrants in the dark tone.
 	for quadrant in [0, 2]:
@@ -203,6 +256,9 @@ func _build_checkered_disc() -> void:
 			pts.append(Vector2(cos(a), sin(a)) * RADIUS)
 		wedge.polygon = pts
 		spinner.add_child(wedge)
+		_wedges.append(wedge)
+	_build_flames()
+	_refresh_look()
 
 func reset_position(paddle_x: float):
 	"""Park the ball, inactive, awaiting launch."""
