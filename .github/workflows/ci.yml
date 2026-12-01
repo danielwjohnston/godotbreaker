@@ -1,0 +1,113 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  test:
+    name: Headless Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Godot
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Import project resources
+        run: godot --headless --import
+
+      - name: Run gameplay test suite
+        run: |
+          set -euo pipefail
+          godot --headless res://scenes/test_runner.tscn 2>&1 | tee test_runner.log
+          grep -q "RESULT: PASS" test_runner.log
+
+      - name: Run QA physics smoke test
+        run: godot --headless --script res://qa_physics_test.gd
+
+  export:
+    name: Export (${{ matrix.name }})
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            preset: macOS
+            out_dir: build/macOS
+            out_file: build/macOS/DX-Ball.zip
+            artifact: dx-ball-macos
+          - name: Windows
+            preset: Windows Desktop
+            out_dir: build/Windows
+            out_file: build/Windows/DX-Ball.exe
+            artifact: dx-ball-windows
+          - name: Linux
+            preset: Linux
+            out_dir: build/Linux
+            out_file: build/Linux/DX-Ball.x86_64
+            artifact: dx-ball-linux
+          - name: Web
+            preset: Web
+            out_dir: build/Web
+            out_file: build/Web/index.html
+            artifact: dx-ball-web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Godot with export templates
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          with-templates: 'true'
+
+      - name: Import project resources
+        run: godot --headless --import
+
+      - name: Export ${{ matrix.name }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ matrix.out_dir }}"
+          godot --headless --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
+          test -s "${{ matrix.out_file }}"
+          ls -lh "${{ matrix.out_dir }}"
+
+      - name: Verify campaign boards packed in export
+        run: |
+          set -euo pipefail
+          if [ "${{ matrix.name }}" = "macOS" ]; then
+            PCK_PATH="$(unzip -Z1 "${{ matrix.out_file }}" | grep '\.pck$' | head -n 1)"
+            test -n "$PCK_PATH"
+            unzip -p "${{ matrix.out_file }}" "$PCK_PATH" | grep -qa "boards/campaign.txt"
+          else
+            PCK_PATH="$(find "${{ matrix.out_dir }}" -maxdepth 1 -name '*.pck' | head -n 1)"
+            test -n "$PCK_PATH"
+            grep -qa "boards/campaign.txt" "$PCK_PATH"
+          fi
+          echo "Verified boards/campaign.txt is packed in ${{ matrix.name }} export."
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.out_dir }}
+          retention-days: 7
