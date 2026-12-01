@@ -2,32 +2,42 @@
 
 ## Current Objective
 
-The game now follows the **original DX-Ball 1.07 rules** (Classic, the default)
-with this project's additions as **toggleable addons** and presets (Combo,
-All New). See `docs/RULESETS.md`. Next: the remaining gaps between Classic and
-the original (the "Known deviations" table there), then the OPEN list in
-`docs/DEFECTS.md`.
+**Version 1.0.0: the port is feature-complete.** Classic follows the original
+DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
+`docs/FEATURE_PARITY.md` has every row DONE except the original's own sprite
+art, fonts and themes (deliberately not copied) and G2 (input latency,
+unmeasured). The GitHub release must be published by the owner: this session
+type may not create releases.
 
 ## Current Stage
 
-**Stage 6/7 — power-ups and board system**, now with two rule sets.
-Not Stage 12; see `GAUNTLET_STATUS.md`.
+**Stage 14 — release candidate.**
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **245 checks, 0 failures, exit 0**
-on Godot 4.7.2 (Linux headless), two consecutive runs on 2026-11-30.
-
-**2026-10-25 triage pass:** merged `main` into this branch (one commit: the PR
-template; no gameplay files touched). The suite was not re-run then; the
-2026-11-30 runs above cover the merged branch.
-
-**2026-11-30 re-check of the reconstruction** (`d58af82`, 429 commits on): no
-rule changed. Its recorded paddle widths (146 live, 219 in fixtures) imply a
-73 px base, so Classic now uses 73 (All New keeps 60). See
-`docs/DXBALL_REFERENCE.md` Addendum 4.
+Branch `claude/trusting-babbage-cip84e`. Suite: **292 checks, 0 failures** on
+Godot 4.7.2 (Linux headless), 2026-12-01. The same suite also passes running on
+the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
+
+**2026-12-01 — finishing the port:**
+- Original brick types: invisible (`V`) and hardening (`R`), in boards 30+/34+.
+- Remaining Classic details: blast chains a step every 4 frames, 5 px catch
+  inset, no capsule for bricks Thru smashes early, fireball look, rising
+  last-brick fuse hum.
+- Music (3 tunes of our own, F5/F6), F7 sound switch, Power-ups & Keys guide,
+  board editor (Ctrl-F1), title copper bars / dot flags / sine scroller / fade-in,
+  playfield backdrop.
+- Playability: window fits the screen; cursor confined in play; focus loss
+  pauses; title menu gap closed. D-054..D-057.
+- Release builds verified: the Linux build played with real X input (xdotool)
+  under a window manager -- title, Arcade Mode, serve, bricks broken, game over;
+  the full suite run on the Windows and macOS builds' own packed data. Wine
+  crashes at start-up in this container, so the Windows engine binary itself
+  was not launched.
+
+**Earlier:**
 
 - **Reference:** read the decompiled, function-matched reconstruction of
   `DXBALL.EXE` (github.com/N0zoM1z0/dx-ball) for behaviour and numbers only.
@@ -89,9 +99,8 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Next Actions
 
-1. Brick types the original has and we do not: invisible bricks, bricks that
-   turn indestructible when hit (FEATURE_PARITY A21).
-2. Fireball / small-ball visuals; the last-brick rising hum.
+1. Owner: publish release `v1.0.0` (this session cannot create releases).
+2. Launch the Windows and macOS builds on real hardware once; play a board by hand.
 3. D-052 — make timers count physics time so the suite is bit-reproducible.
 4. Re-run the gauntlet (three critics) on the two rule sets.
 
@@ -107,6 +116,6 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Blockers
 
-- None for builds: Windows, Linux and universal macOS exports work from Linux
-  (2026-11-30, pre-release `v0.1.0-preview.1`). Proper macOS signing and
-  notarization would need an Apple Developer ID.
+- Publishing the GitHub release: this cloud session type is refused (HTTP 403);
+  the owner publishes it. Builds: Windows, Linux and universal macOS export from
+  Linux. Proper macOS signing and notarization would need an Apple Developer ID.

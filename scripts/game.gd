@@ -337,6 +337,8 @@ func _fit_window_to_screen():
 	var fit := minf(room.x / base.x, room.y / base.y)
 	var scale := maxf(1.0, floorf(fit * 4.0) / 4.0)
 	var size := Vector2i(base * scale)
+	if size == DisplayServer.window_get_size():
+		return
 	DisplayServer.window_set_size(size)
 	DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
 
@@ -440,6 +442,10 @@ func _input(event: InputEvent):
 			KEY_F6:
 				var on: bool = audio_manager.toggle_music()
 				hud.show_message("MUSIC ON" if on else "MUSIC OFF", 1.2, Color(0.6, 0.85, 1.0))
+				return
+			KEY_F7:
+				var fx_on: bool = audio_manager.toggle_effects()
+				hud.show_message("SOUND ON" if fx_on else "SOUND OFF", 1.2, Color(0.6, 0.85, 1.0))
 				return
 			KEY_R:
 				get_tree().paused = false

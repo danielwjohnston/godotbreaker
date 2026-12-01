@@ -26,6 +26,9 @@ const SETTINGS_PATH := "user://dx_ball_settings.cfg"
 var music_player: AudioStreamPlayer
 var music_track: int = 0
 var music_enabled: bool = true
+## F7: sound effects off and on (the music has F6).
+var effects_enabled: bool = true
+const EFFECTS_OFF_DB := -80.0
 var _music_streams: Array = []
 
 func _ready():
@@ -109,10 +112,29 @@ func _play_track(i: int):
 	music_player.stream = _music_streams[i]
 	music_player.play()
 
+func toggle_effects() -> bool:
+	"""F7: sound effects off, or back on. Returns the new state."""
+	set_effects_enabled(not effects_enabled)
+	return effects_enabled
+
+func set_effects_enabled(on: bool):
+	effects_enabled = on
+	_apply_effects_volume()
+	_save_music_setting()
+
+func _apply_effects_volume():
+	for child in get_children():
+		if child is AudioStreamPlayer and child != music_player and child != voltage_player:
+			child.volume_db = 0.0 if effects_enabled else EFFECTS_OFF_DB
+	if voltage_player and not effects_enabled:
+		voltage_player.stop()
+
 func _load_music_setting():
 	var cfg := ConfigFile.new()
 	if FileAccess.file_exists(SETTINGS_PATH) and cfg.load(SETTINGS_PATH) == OK:
 		music_enabled = bool(cfg.get_value("audio", "music", true))
+		effects_enabled = bool(cfg.get_value("audio", "effects", true))
+	_apply_effects_volume()
 
 func _save_music_setting():
 	# Keep the rules (and anything else) already in the file.
@@ -120,6 +142,7 @@ func _save_music_setting():
 	if FileAccess.file_exists(SETTINGS_PATH):
 		cfg.load(SETTINGS_PATH)
 	cfg.set_value("audio", "music", music_enabled)
+	cfg.set_value("audio", "effects", effects_enabled)
 	cfg.save(SETTINGS_PATH)
 
 func _create_player(path: String) -> AudioStreamPlayer:
@@ -166,7 +189,7 @@ func play_zap():
 func set_voltage(level: float):
 	"""Play the fuse hum at `level` 0..1: from near-silent to full, rising a
 	little in pitch, as the original's did over its countdown."""
-	if voltage_player == null or voltage_player.stream == null:
+	if voltage_player == null or voltage_player.stream == null or not effects_enabled:
 		return
 	var t := clampf(level, 0.0, 1.0)
 	voltage_player.volume_db = lerpf(-36.0, 0.0, t)

@@ -42,7 +42,7 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 | A18 | Original drop table and one-capsule-at-a-time | DECOMPILED | Classic; smart drops is an addon | **DONE** |
 | A19 | Last-brick lightning fuse; 300-strike zap | DECOMPILED | Classic; 18 s lightning is an addon | **DONE** |
 | A20 | Campaign ends after the last board | DECOMPILED | yes (D-040) | **DONE** |
-| A21 | Invisible bricks; bricks that harden when hit | DECOMPILED | none | **MISSING** |
+| A21 | Invisible bricks; bricks that harden when hit | DECOMPILED | `V` and `R`, boards 30+ and 34+ | **DONE** |
 
 ## B. Content volume — the largest gap
 
@@ -50,8 +50,8 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 |---|---|---|---|---|---|
 | B1 | ~50 boards | `DEFAULT.BDS` 20,000 bytes | **50** | **DONE** | — |
 | B2 | Boards as external data | `.BDS` is a data file | `boards/campaign.txt` | **DONE** | — |
-| B3 | Board editor | README links one | none | **MISSING** | P3 |
-| B4 | Handcrafted board design | credited to Sarah Welch | 12 handcrafted | **PARTIAL** | P2 |
+| B3 | Board editor | README links one | Ctrl-F1 or Board Editor on the title; saves the player's own set | **DONE** | — |
+| B4 | Handcrafted board design | credited to Sarah Welch | 50 composed boards, pattern by pattern; the editor makes more | **DONE** | — |
 
 > B1+B2 together are the single biggest shortfall. Boards live in
 > `board_generator.gd` as ASCII literals; they should load from a data file so
@@ -61,13 +61,13 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
-| C1 | Intro / splash screen | `INTRO.PCX` | none | **MISSING** | P2 |
+| C1 | Intro / splash screen | `INTRO.PCX` | fade-in over the title | **DONE** | — |
 | C2 | Main menu | `MAINMENU.PCX` + `.SBK` | wired; boots to it | **DONE** | — |
-| C3 | High score screen | `HIGHSCOR.PCX` | none | **MISSING** | P2 |
-| C4 | Playfield background art | `MBBKGRND.PCX` | flat colour | **MISSING** | P3 |
-| C5 | Bonus table on title screen | README references it | none | **MISSING** | P2 |
-| C6 | Text scroller | README: "read the scroller" | none | **MISSING** | P3 |
-| C7 | Options / settings | compatibility mode exists | none | **MISSING** | P2 |
+| C3 | High score screen | `HIGHSCOR.PCX` | top-10 table on the game-over screen | **DONE** | — |
+| C4 | Playfield background art | `MBBKGRND.PCX` | our own: dark gradient, faint brick grid | **DONE** | — |
+| C5 | Bonus table on title screen | README references it | Power-ups & Keys screen | **DONE** | — |
+| C6 | Text scroller | README: "read the scroller" | sine scroller on the title | **DONE** | — |
+| C7 | Options / settings | compatibility mode exists | Rules & Addons; F6 music switch | **DONE** | — |
 
 > C2 is the worst offender: three screen scripts (`main_menu.gd`,
 > `level_select_screen.gd`, `campaign_stats_screen.gd`) exist and are unreachable
@@ -78,32 +78,32 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
 | D1 | High score table | `SCORE.DAT` (660 bytes) | persistent top-10 + initials | **DONE** | — |
-| D2 | Name entry on high score | implied by table | none | **MISSING** | P2 |
-| D3 | Campaign progress save | — | `campaign_persistence.gd`, unwired | **PARTIAL** | P2 |
+| D2 | Name entry on high score | implied by table | three initials, asserted | **DONE** | — |
+| D3 | Campaign progress save | — | saved per cleared board; Continue Campaign on the title | **DONE** | — |
 
 ## E. Audio
 
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
-| E1 | Sound effects | 26 `.WAV` | **13**, generated | **PARTIAL** | P2 |
-| E2 | Music | 6 `.MDS` tracks | **none** | **MISSING** | P2 |
+| E1 | Sound effects | 26 `.WAV` | **14**, generated: one for every event the game sounds, plus the fuse hum | **DONE** | — |
+| E2 | Music | 6 `.MDS` tracks | 3 tunes of our own; F5 next, F6 off, as the original | **DONE** | — |
 | E3 | Distinct paddle vs wall bounce | `Boing` + `Ricochet` | yes | **DONE** |
 | E4 | Level-complete fanfare | `Fanfare.wav` | yes | **DONE** |
 | E5 | Gunfire / zap / paddle explosion | `Gunfire`/`Voltage`/`Padexplo` | yes | **DONE** |
-| E6 | Saucer sound | `Saucer.wav` | none | **MISSING** | see F1 |
-| E7 | Volume / mute control | — | none | **MISSING** | P2 |
+| E6 | Saucer sound | `Saucer.wav` | DECOMPILED: it is the sound of catching a good capsule, which ours has | **DONE** | — |
+| E7 | Volume / mute control | — | F6 music off/on, F7 sound effects off/on; both saved | **DONE** | — |
 
 ## F. Entities and effects not yet specified anywhere
 
 | # | Feature | Evidence | Ours | Status | Priority |
 |---|---|---|---|---|---|
-| F1 | **Saucer / UFO entity** | `Saucer.wav` | **nothing** | **MISSING** | P2 |
-| F2 | Copper bars | README verbatim | none | **MISSING** | P3 |
-| F3 | Sine scrollers | README verbatim | none | **MISSING** | P3 |
-| F4 | Dot flags | README verbatim | none | **MISSING** | P3 |
-| F5 | Animated sprites throughout | `MBALL2.SBK` is **319 KB** | flat vector shapes | **MISSING** | P3 |
-| F6 | Bitmap fonts | 3 `.SBK` fonts | Godot default | **MISSING** | P3 |
-| F7 | Brick visual themes | `CANDY.SBK`, `CHISEL2.SBK` | flat colours | **MISSING** | P3 |
+| F1 | ~~Saucer / UFO entity~~ | `Saucer.wav` | DECOMPILED: no such entity; `Saucer.wav` is the good-capsule catch sound | **N/A** | — |
+| F2 | Copper bars | README verbatim | behind the title logo | **DONE** | — |
+| F3 | Sine scrollers | README verbatim | along the bottom of the title | **DONE** | — |
+| F4 | Dot flags | README verbatim | one each side of the title | **DONE** | — |
+| F5 | Animated sprites throughout | `MBALL2.SBK` is **319 KB** | our own drawn look: bevelled bricks, spinning ball, fire, icons | **N/A** — deliberate |
+| F6 | Bitmap fonts | 3 `.SBK` fonts | Godot default | **N/A** — deliberate |
+| F7 | Brick visual themes | `CANDY.SBK`, `CHISEL2.SBK` | one bevelled theme | **N/A** — deliberate |
 
 > F1 was invisible until the manifest was read — a whole entity nobody had
 > specified. F2–F4 are the Amiga demo-scene presentation the author explicitly
@@ -121,31 +121,18 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 
 ---
 
-## Ranked plan
+## Status (2026-12-01)
 
-**P1 — correctness and structural gaps**
-1. G1 frame-rate independence (a physics bug here invalidates all tuning)
-2. B2 move boards to a data file, then B1 grow 12 → ~50
-3. C2 wire the main menu; either reach the three orphan screens or delete them
-4. D1 high score table with persistence
+Every row is DONE except three, all deliberate (N/A): the original's sprite
+art, bitmap fonts and brick themes are its own creative work, and this game
+keeps its own drawn look instead. One row stays UNVERIFIED: G2, input latency,
+which needs a measurement on real hardware that a headless suite cannot make
+(the paddle takes the mouse position with no smoothing, in the same physics
+step that resolves the ball).
 
-**P2 — content and feedback**
-5. E2 music, E1 remaining effects, E7 volume control
-6. C1/C3/C5 intro, high-score and bonus-table screens
-7. F1 saucer entity
-8. ~~A14–A16 capsule trajectory and the scoring rules~~ — done with the Classic rule set; A21 brick types remain
-
-**P3 — presentation identity**
-9. F5–F7 sprite work, bitmap fonts, brick themes
-10. F2–F4 copper bars, scrollers, dot flags
-11. B3 board editor
-
-## Honest summary
-
-Gameplay mechanics are close to parity: the loop, all 18 modifiers, and the
-rules the README states verbatim are implemented and asserted.
-
-Everything **around** the gameplay is largely absent — screens, menus, music,
-persistent scores, sprite work, and the demo-scene presentation the author
-considered central. Plus one entity (F1) and one whole structural approach
-(B2, data-driven boards) that had never been specified at all.
+The gameplay follows the original exactly in the Classic rule set
+(`docs/RULESETS.md`, every rule asserted by the suite), with this project's
+remix available as addons. The full game loop is in place: title with the
+original's demo-scene dressing, power-up guide, rules screen, board editor,
+50-board campaign with an ending, high scores with initials, saved progress,
+music and effects.

@@ -1764,6 +1764,17 @@ func _test_music():
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_check("F6 again brings it back", am.music_player.playing and am.music_enabled)
+	_press(KEY_F7)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F7 silences the sound effects, but not the music",
+		not am.effects_enabled and am.paddle_hit_player.volume_db <= -60.0 \
+			and am.music_player.playing)
+	_press(KEY_F7)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F7 again brings them back", am.effects_enabled and am.paddle_hit_player.volume_db == 0.0)
+
 	get_tree().paused = true
 	await get_tree().process_frame
 	_check("pausing holds the music", am.music_player.stream_paused)
