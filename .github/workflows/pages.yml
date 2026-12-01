@@ -1,0 +1,73 @@
+name: Deploy Web Build to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scenes/**'
+      - 'scripts/**'
+      - 'audio/**'
+      - 'boards/**'
+      - 'project.godot'
+      - 'export_presets.cfg'
+      - '.github/workflows/pages.yml'
+      - '.github/actions/setup-godot/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  build:
+    name: Build Web Export
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Godot with export templates
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          with-templates: 'true'
+
+      - name: Import project resources
+        run: godot --headless --import
+
+      - name: Export Web build
+        run: |
+          set -euo pipefail
+          mkdir -p build/Web
+          godot --headless --export-release "Web" build/Web/index.html
+          test -s build/Web/index.html
+          touch build/Web/.nojekyll
+          ls -lh build/Web
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: build/Web
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5
