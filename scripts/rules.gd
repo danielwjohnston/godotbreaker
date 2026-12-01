@@ -113,7 +113,10 @@ static func restore(flags: Dictionary) -> void:
 	preset = _matching_preset()
 
 static func save_settings(path: String = SETTINGS_PATH) -> bool:
+	# Other settings (the music switch) share this file: keep them.
 	var cfg := ConfigFile.new()
+	if FileAccess.file_exists(path):
+		cfg.load(path)
 	for k in addon_keys():
 		cfg.set_value(SECTION, k, on(k))
 	return cfg.save(path) == OK

@@ -17,6 +17,17 @@ var paddle_explode_player: AudioStreamPlayer
 ## The last-brick fuse hum: looped, faded in as the fuse burns down.
 var voltage_player: AudioStreamPlayer
 
+## In-game music, as the original had: F5 moves to the next tune, F6 switches
+## music off and on. The tunes are our own (tools/gen_music.py).
+const MUSIC_TRACKS := ["res://audio/music_1.ogg", "res://audio/music_2.ogg",
+	"res://audio/music_3.ogg"]
+const MUSIC_VOLUME_DB := -10.0
+const SETTINGS_PATH := "user://dx_ball_settings.cfg"
+var music_player: AudioStreamPlayer
+var music_track: int = 0
+var music_enabled: bool = true
+var _music_streams: Array = []
+
 func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
@@ -40,6 +51,76 @@ func _ready():
 		hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		hum.loop_begin = 0
 		hum.loop_end = int(hum.get_length() * hum.mix_rate)
+
+	music_player = AudioStreamPlayer.new()
+	music_player.volume_db = MUSIC_VOLUME_DB
+	add_child(music_player)
+	for path in MUSIC_TRACKS:
+		var tune = load(path)
+		if tune is AudioStreamOggVorbis:
+			tune.loop = true
+		if tune:
+			_music_streams.append(tune)
+	_load_music_setting()
+
+func _process(_delta: float):
+	# Pause holds the music where it is; so does a paused fuse hum.
+	var paused := get_tree().paused
+	if music_player:
+		music_player.stream_paused = paused
+	if voltage_player and voltage_player.playing:
+		voltage_player.stream_paused = paused
+
+# ----------------------------------------------------------------------- music
+
+func start_music():
+	if not music_enabled or _music_streams.is_empty() or music_player.playing:
+		return
+	_play_track(music_track)
+
+func stop_music():
+	if music_player and music_player.playing:
+		music_player.stop()
+
+func next_track() -> int:
+	"""F5: on to the next tune (and switch music on if it was off)."""
+	if _music_streams.is_empty():
+		return music_track
+	music_track = (music_track + 1) % _music_streams.size()
+	if not music_enabled:
+		set_music_enabled(true)
+	_play_track(music_track)
+	return music_track
+
+func toggle_music() -> bool:
+	"""F6: music off, or back on. Returns the new state."""
+	set_music_enabled(not music_enabled)
+	if music_enabled:
+		start_music()
+	return music_enabled
+
+func set_music_enabled(on: bool):
+	music_enabled = on
+	if not on:
+		stop_music()
+	_save_music_setting()
+
+func _play_track(i: int):
+	music_player.stream = _music_streams[i]
+	music_player.play()
+
+func _load_music_setting():
+	var cfg := ConfigFile.new()
+	if FileAccess.file_exists(SETTINGS_PATH) and cfg.load(SETTINGS_PATH) == OK:
+		music_enabled = bool(cfg.get_value("audio", "music", true))
+
+func _save_music_setting():
+	# Keep the rules (and anything else) already in the file.
+	var cfg := ConfigFile.new()
+	if FileAccess.file_exists(SETTINGS_PATH):
+		cfg.load(SETTINGS_PATH)
+	cfg.set_value("audio", "music", music_enabled)
+	cfg.save(SETTINGS_PATH)
 
 func _create_player(path: String) -> AudioStreamPlayer:
 	var player = AudioStreamPlayer.new()
@@ -90,7 +171,6 @@ func set_voltage(level: float):
 	var t := clampf(level, 0.0, 1.0)
 	voltage_player.volume_db = lerpf(-36.0, 0.0, t)
 	voltage_player.pitch_scale = lerpf(0.9, 1.25, t)
-	voltage_player.stream_paused = get_tree().paused
 	if not voltage_player.playing:
 		voltage_player.play()
 

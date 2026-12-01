@@ -242,6 +242,8 @@ func _ready():
 
 func _open_menu():
 	awaiting_menu = true
+	if audio_manager:
+		audio_manager.stop_music()
 	get_tree().paused = true
 	if hud:
 		hud.visible = false   # the score/lives readout must not sit over the title
@@ -256,6 +258,8 @@ func _close_menu():
 		hud.visible = true
 	_swallow_click_frames = 3
 	get_tree().paused = false
+	if audio_manager:
+		audio_manager.start_music()
 
 func _apply_rules():
 	"""Rules can change on the title menu, so every new game re-reads them.
@@ -402,6 +406,15 @@ func _input(event: InputEvent):
 				return
 			KEY_Q:
 				get_tree().quit()
+				return
+			KEY_F5:
+				# The original's keys: F5 next tune, F6 music off/on.
+				var tune: int = audio_manager.next_track()
+				hud.show_message("TUNE %d" % (tune + 1), 1.2, Color(0.6, 0.85, 1.0))
+				return
+			KEY_F6:
+				var on: bool = audio_manager.toggle_music()
+				hud.show_message("MUSIC ON" if on else "MUSIC OFF", 1.2, Color(0.6, 0.85, 1.0))
 				return
 			KEY_R:
 				get_tree().paused = false
@@ -1172,6 +1185,7 @@ func _game_over(campaign_complete: bool = false):
 	is_game_over = true
 	ball.is_active = false
 	powerup_manager.clear_all()
+	audio_manager.stop_music()
 	if campaign_complete:
 		audio_manager.play_board_complete()
 	else:

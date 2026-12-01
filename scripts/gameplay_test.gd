@@ -113,6 +113,7 @@ func _ready():
 	# ---- Classic rules: the original DX-Ball 1.07, from the reconstruction.
 	await _test_rules_presets()
 	await _test_rules_screen()
+	await _test_music()
 	await _test_classic_ball()
 	await _test_classic_powerups()
 	await _test_classic_board_powerups()
@@ -1715,6 +1716,59 @@ func _test_rules_screen():
 		is_equal_approx(classic_w, 73.0) and is_equal_approx(modern_w, 60.0),
 		"classic %.0f, all new %.0f" % [classic_w, modern_w])
 	Rules.apply_preset(Rules.Preset.CLASSIC)
+
+func _press(keycode: int):
+	var key := InputEventKey.new()
+	key.keycode = keycode
+	key.pressed = true
+	Input.parse_input_event(key)
+
+func _test_music():
+	print("[music]  (our own tunes; F5 next tune, F6 music off/on, as in the original)")
+	var am = game.audio_manager
+	_check("three tunes are loaded, each looping", am._music_streams.size() == 3 \
+		and am._music_streams.all(func(t): return t.loop),
+		"%d tunes" % am._music_streams.size())
+	game._open_menu()
+	await get_tree().process_frame
+	_check("no music behind the title menu", not am.music_player.playing)
+	game._close_menu()
+	await get_tree().process_frame
+	_check("music plays once a game is under way",
+		am.music_player.playing and am.music_player.stream == am._music_streams[am.music_track])
+
+	var before: int = am.music_track
+	_press(KEY_F5)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F5 moves to the next tune",
+		am.music_track == (before + 1) % 3 and am.music_player.playing \
+			and am.music_player.stream == am._music_streams[am.music_track],
+		"tune %d -> %d" % [before, am.music_track])
+
+	_press(KEY_F6)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F6 switches the music off", not am.music_player.playing and not am.music_enabled)
+	var cfg := ConfigFile.new()
+	cfg.load(am.SETTINGS_PATH)
+	_check("and the choice is saved", cfg.get_value("audio", "music", true) == false)
+	Rules.save_settings()
+	cfg = ConfigFile.new()
+	cfg.load(am.SETTINGS_PATH)
+	_check("saving the rules keeps it", cfg.get_value("audio", "music", true) == false \
+		and cfg.has_section_key("addons", "english_spin"))
+
+	_press(KEY_F6)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F6 again brings it back", am.music_player.playing and am.music_enabled)
+	get_tree().paused = true
+	await get_tree().process_frame
+	_check("pausing holds the music", am.music_player.stream_paused)
+	get_tree().paused = false
+	await get_tree().process_frame
+	_check("unpausing lets it go on", not am.music_player.stream_paused)
 
 func _test_classic_ball():
 	print("[classic: ball]  (8 fixed angles, integer speed levels, 60 fps whole pixels)")

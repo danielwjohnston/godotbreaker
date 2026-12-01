@@ -19,6 +19,9 @@ func _ready():
 	game.main_menu.open_options()
 	await _shoot("01b_rules_screen")
 	game.main_menu.close_options()
+	game.main_menu.open_guide()
+	await _shoot("01c_powerup_guide")
+	game.main_menu.close_guide()
 
 	# Dismiss the title menu into play.
 	game._on_menu_arcade()

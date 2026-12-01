@@ -2,6 +2,31 @@ extends CanvasLayer
 class_name MainMenu
 
 const Rules = preload("res://scripts/rules.gd")
+const PowerUpScript = preload("res://scripts/powerup.gd")
+const PowerUpIconScript = preload("res://scripts/powerup_icon.gd")
+
+## The original's title screen carried a bonus table; this is ours. Effects are
+## the Classic ones -- the remix is described on the Rules screen.
+const GUIDE := [
+	[PowerUpScript.Type.EXPAND_PADDLE, "Expand Paddle", "Wider paddle, up to four widths."],
+	[PowerUpScript.Type.SHRINK_PADDLE, "Shrink Paddle", "Narrower paddle."],
+	[PowerUpScript.Type.SUPER_SHRINK, "Super Shrink", "Tiny paddle."],
+	[PowerUpScript.Type.GRAB_PADDLE, "Grab Paddle", "Catches the ball; click to aim and let go."],
+	[PowerUpScript.Type.SHOOTING_PADDLE, "Shooting Paddle", "Click to fire at the bricks."],
+	[PowerUpScript.Type.KILL_PADDLE, "Kill Paddle", "Costs a life."],
+	[PowerUpScript.Type.SPLIT_BALL, "Split Ball", "Every ball splits in two."],
+	[PowerUpScript.Type.SHRINK_BALL, "Shrink Ball", "A smaller ball."],
+	[PowerUpScript.Type.FAST_BALL, "Fast Ball", "Faster ball: more points a brick."],
+	[PowerUpScript.Type.SLOW_BALL, "Slow Ball", "Slower ball."],
+	[PowerUpScript.Type.FIREBALL, "FireBall", "Every brick it touches explodes."],
+	[PowerUpScript.Type.THRU_BRICK, "Thru Brick", "Smashes through every brick, steel too."],
+	[PowerUpScript.Type.SET_OFF_EXPLODING, "Set Off Exploding", "Sets off every explosive brick."],
+	[PowerUpScript.Type.MULTIPLY_EXPLODING, "Multiply Exploding", "Explosives spread to their neighbours."],
+	[PowerUpScript.Type.ZAP_BRICKS, "Zap Bricks", "Steel, hidden and tough bricks turn ordinary."],
+	[PowerUpScript.Type.FALLING_BRICKS, "Falling Bricks", "Bricks drop a row at every paddle hit."],
+	[PowerUpScript.Type.LEVEL_WARP, "Level Warp", "Skip to the next board."],
+	[PowerUpScript.Type.EXTRA_LIFE, "Extra Life", "One more life."],
+]
 
 signal start_new_campaign
 signal continue_campaign
@@ -17,6 +42,7 @@ var preset_buttons: Dictionary = {}    # Rules.Preset -> Button
 var addon_boxes: Dictionary = {}       # addon key -> CheckBox
 var _rules_label: Label
 var _preset_label: Label
+var guide_panel: Control
 
 func _ready():
 	# Create background
@@ -29,18 +55,18 @@ func _ready():
 	# Title
 	var title = Label.new()
 	title.text = "DX-BALL"
-	title.position = Vector2(170, 40)
+	title.position = Vector2(170, 26)
 	title.add_theme_font_size_override("font_size", 72)
 	add_child(title)
 
 	var subtitle = Label.new()
 	subtitle.text = "Arcade Breakout"
-	subtitle.position = Vector2(210, 120)
+	subtitle.position = Vector2(210, 104)
 	subtitle.add_theme_font_size_override("font_size", 28)
 	add_child(subtitle)
 
 	_rules_label = Label.new()
-	_rules_label.position = Vector2(170, 154)
+	_rules_label.position = Vector2(170, 142)
 	_rules_label.size = Vector2(300, 20)
 	_rules_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_rules_label.add_theme_font_size_override("font_size", 16)
@@ -53,16 +79,16 @@ func _ready():
 	has_save = campaign_persistence.has_save()
 
 	# Buttons
-	var y = 176
+	var y = 172
 	var button_width = 300
-	var button_height = 46
+	var button_height = 40
 	var center_x = 170
 
 	# New Campaign Button
 	var new_btn = _create_button("New Campaign", center_x, y, button_width, button_height)
 	new_btn.pressed.connect(_on_new_campaign_pressed)
 	add_child(new_btn)
-	y += 58
+	y += 48
 
 	# Continue Campaign Button. Shown greyed out with no save, rather than as
 	# an empty gap with a stray "(No save file)" label under New Campaign.
@@ -71,18 +97,23 @@ func _ready():
 	continue_btn.disabled = not has_save
 	continue_btn.tooltip_text = "" if has_save else "No campaign saved yet"
 	add_child(continue_btn)
-	y += 58
+	y += 48
 
 	# Arcade Mode Button
 	var arcade_btn = _create_button("Arcade Mode", center_x, y, button_width, button_height)
 	arcade_btn.pressed.connect(_on_arcade_mode_pressed)
 	add_child(arcade_btn)
-	y += 58
+	y += 48
 
 	var rules_btn = _create_button("Rules & Addons", center_x, y, button_width, button_height)
 	rules_btn.pressed.connect(open_options)
 	add_child(rules_btn)
-	y += 58
+	y += 48
+
+	var guide_btn = _create_button("Power-ups & Controls", center_x, y, button_width, button_height)
+	guide_btn.pressed.connect(open_guide)
+	add_child(guide_btn)
+	y += 48
 
 	# Quit Button
 	var quit_btn = _create_button("Quit", center_x, y, button_width, button_height)
@@ -90,7 +121,74 @@ func _ready():
 	add_child(quit_btn)
 
 	_build_options_panel()
+	_build_guide_panel()
 	_refresh_rules_ui()
+
+func _build_guide_panel():
+	guide_panel = Control.new()
+	guide_panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+	guide_panel.visible = false
+	add_child(guide_panel)
+
+	var bg = ColorRect.new()
+	bg.color = Color(0.03, 0.03, 0.05)
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	guide_panel.add_child(bg)
+
+	var title := _guide_label("POWER-UPS", 26, Color.WHITE, Vector2(0, 6), Vector2(640, 34))
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var legend := _guide_label("Blue capsules help  ·  red ones hurt  ·  grey ones are mixed blessings",
+		12, Color(0.7, 0.74, 0.82), Vector2(0, 42), Vector2(640, 18))
+	legend.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var per_column := ceili(GUIDE.size() / 2.0)
+	for i in range(GUIDE.size()):
+		var entry: Array = GUIDE[i]
+		var col := i / per_column
+		var row := i % per_column
+		var origin := Vector2(18 + col * 312, 68 + row * 38)
+
+		var capsule := ColorRect.new()
+		capsule.color = PowerUpScript.color_for(entry[0])
+		capsule.position = origin + Vector2(0, 4)
+		capsule.size = PowerUpScript.CAPSULE_SIZE
+		guide_panel.add_child(capsule)
+		var icon = PowerUpIconScript.new()
+		icon.position = PowerUpScript.CAPSULE_SIZE / 2.0
+		capsule.add_child(icon)
+		icon.setup(entry[0])
+
+		_guide_label(entry[1], 13, Color.WHITE, origin + Vector2(40, -2), Vector2(260, 18))
+		var desc := _guide_label(entry[2], 11, Color(0.68, 0.72, 0.80),
+			origin + Vector2(40, 15), Vector2(262, 18))
+		desc.clip_text = true
+
+	for line in [["Mouse moves the paddle  ·  click or Space serves, lets go and fires", 400],
+			["P or Esc pauses  ·  F5 next tune  ·  F6 music on/off", 416]]:
+		var keys := _guide_label(line[0], 11, Color(1.0, 0.86, 0.3),
+			Vector2(0, line[1]), Vector2(640, 16))
+		keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+	var back := _create_button("Back", 245, 440, 150, 34)
+	back.add_theme_font_size_override("font_size", 18)
+	back.pressed.connect(close_guide)
+	guide_panel.add_child(back)
+
+func _guide_label(text: String, size: int, colour: Color, pos: Vector2, box: Vector2) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.position = pos
+	l.size = box
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", colour)
+	guide_panel.add_child(l)
+	return l
+
+func open_guide():
+	guide_panel.visible = true
+
+func close_guide():
+	guide_panel.visible = false
 
 func _build_options_panel():
 	options_panel = Control.new()
@@ -230,4 +328,6 @@ func show_menu():
 	visible = true
 	if options_panel:
 		options_panel.visible = false
+	if guide_panel:
+		guide_panel.visible = false
 	_refresh_rules_ui()
