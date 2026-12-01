@@ -1,0 +1,200 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release version tag (e.g. v0.1.0)'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark release as a pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+env:
+  GODOT_VERSION: '4.7.2'
+
+jobs:
+  resolve:
+    name: Resolve Release Metadata
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+    steps:
+      - name: Determine tag and prerelease flag
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+            TAG="$INPUT_TAG"
+            PRERELEASE="$INPUT_PRERELEASE"
+          else
+            TAG="${GITHUB_REF_NAME}"
+            if [[ "$TAG" == *-* ]]; then
+              PRERELEASE="true"
+            else
+              PRERELEASE="false"
+            fi
+          fi
+          if [[ ! "$TAG" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+            echo "Invalid tag format: $TAG (must start with 'v')" >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$PRERELEASE" >> "$GITHUB_OUTPUT"
+
+  test:
+    name: Headless Test Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Godot
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+
+      - name: Import project resources
+        run: godot --headless --import
+
+      - name: Run gameplay test suite
+        run: |
+          set -euo pipefail
+          godot --headless res://scenes/test_runner.tscn 2>&1 | tee test_runner.log
+          grep -q "RESULT: PASS" test_runner.log
+
+      - name: Run QA physics smoke test
+        run: godot --headless --script res://qa_physics_test.gd
+
+  build:
+    name: Build (${{ matrix.name }})
+    needs: [resolve, test]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            preset: macOS
+            out_dir: build/macOS
+            out_file: build/macOS/DX-Ball.zip
+            archive_suffix: macos.zip
+            package_mode: copy
+          - name: Windows
+            preset: Windows Desktop
+            out_dir: build/Windows
+            out_file: build/Windows/DX-Ball.exe
+            archive_suffix: windows-x86_64.zip
+            package_mode: zip
+          - name: Linux
+            preset: Linux
+            out_dir: build/Linux
+            out_file: build/Linux/DX-Ball.x86_64
+            archive_suffix: linux-x86_64.tar.gz
+            package_mode: targz
+          - name: Web
+            preset: Web
+            out_dir: build/Web
+            out_file: build/Web/index.html
+            archive_suffix: web.zip
+            package_mode: zip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Godot with export templates
+        uses: ./.github/actions/setup-godot
+        with:
+          version: ${{ env.GODOT_VERSION }}
+          with-templates: 'true'
+
+      - name: Import project resources
+        run: godot --headless --import
+
+      - name: Export and package ${{ matrix.name }}
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p "${{ matrix.out_dir }}" dist
+          godot --headless --export-release "${{ matrix.preset }}" "${{ matrix.out_file }}"
+          test -s "${{ matrix.out_file }}"
+
+          ARCHIVE="dist/godotbreaker-${TAG}-${{ matrix.archive_suffix }}"
+          case "${{ matrix.package_mode }}" in
+            copy)
+              cp "${{ matrix.out_file }}" "$ARCHIVE"
+              ;;
+            zip)
+              (cd "${{ matrix.out_dir }}" && zip -r "$GITHUB_WORKSPACE/$ARCHIVE" .)
+              ;;
+            targz)
+              chmod +x "${{ matrix.out_file }}"
+              tar -C "${{ matrix.out_dir }}" -czf "$ARCHIVE" .
+              ;;
+          esac
+          ls -lh "$ARCHIVE"
+
+      - name: Upload release asset
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.name }}
+          path: dist/*
+          retention-days: 7
+
+  publish:
+    name: Publish GitHub Release
+    needs: [resolve, build]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all release assets
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.resolve.outputs.tag }}
+          PRERELEASE: ${{ needs.resolve.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --repo "${GITHUB_REPOSITORY}" --clobber
+          else
+            ARGS=(
+              release create "$TAG"
+              release-assets/*
+              --repo "${GITHUB_REPOSITORY}"
+              --title "DX-Ball Godot ${TAG}"
+              --generate-notes
+            )
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+              ARGS+=(--target "${GITHUB_SHA}")
+            fi
+            if [ "$PRERELEASE" = "true" ]; then
+              ARGS+=(--prerelease)
+            fi
+            gh "${ARGS[@]}"
+          fi

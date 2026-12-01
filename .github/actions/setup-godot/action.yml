@@ -1,0 +1,71 @@
+name: Setup Godot
+description: Install and cache Godot Engine (Linux x86_64) and optional export templates
+
+inputs:
+  version:
+    description: Godot stable version (e.g. 4.7.2)
+    required: false
+    default: '4.7.2'
+  with-templates:
+    description: Whether to install export templates
+    required: false
+    default: 'false'
+
+runs:
+  using: composite
+  steps:
+    - name: Cache Godot binary
+      id: cache-godot
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/godot/${{ inputs.version }}-stable
+        key: godot-bin-linux-x86_64-${{ inputs.version }}-stable
+
+    - name: Install Godot ${{ inputs.version }}
+      shell: bash
+      env:
+        GODOT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        BIN_DIR="$HOME/.cache/godot/${GODOT_VERSION}-stable"
+        mkdir -p "$BIN_DIR"
+        if [ ! -x "$BIN_DIR/godot" ]; then
+          ZIP="Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${ZIP}"
+          curl -fSL --retry 3 "$URL" -o "/tmp/${ZIP}"
+          rm -rf /tmp/godot-extract
+          unzip -qo "/tmp/${ZIP}" -d /tmp/godot-extract
+          mv "/tmp/godot-extract/Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$BIN_DIR/godot"
+          chmod +x "$BIN_DIR/godot"
+          rm -rf "/tmp/${ZIP}" /tmp/godot-extract
+        fi
+        echo "$BIN_DIR" >> "$GITHUB_PATH"
+        "$BIN_DIR/godot" --version
+
+    - name: Cache Godot export templates
+      if: inputs.with-templates == 'true'
+      id: cache-templates
+      uses: actions/cache@v4
+      with:
+        path: ~/.local/share/godot/export_templates/${{ inputs.version }}.stable
+        key: godot-templates-${{ inputs.version }}-stable
+
+    - name: Install Godot ${{ inputs.version }} export templates
+      if: inputs.with-templates == 'true'
+      shell: bash
+      env:
+        GODOT_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        TPL_DIR="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+        if [ ! -d "$TPL_DIR" ] || [ -z "$(ls -A "$TPL_DIR" 2>/dev/null)" ]; then
+          TPZ="Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          URL="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/${TPZ}"
+          curl -fSL --retry 3 "$URL" -o "/tmp/${TPZ}"
+          rm -rf /tmp/godot-templates
+          unzip -qo "/tmp/${TPZ}" -d /tmp/godot-templates
+          mkdir -p "$TPL_DIR"
+          mv /tmp/godot-templates/templates/* "$TPL_DIR/"
+          rm -rf "/tmp/${TPZ}" /tmp/godot-templates
+        fi
+        ls -la "$TPL_DIR" | head -n 20
