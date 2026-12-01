@@ -64,19 +64,14 @@ func _ready():
 	add_child(new_btn)
 	y += 58
 
-	# Continue Campaign Button
-	if has_save:
-		var continue_btn = _create_button("Continue Campaign", center_x, y, button_width, button_height)
-		continue_btn.pressed.connect(_on_continue_campaign_pressed)
-		add_child(continue_btn)
-		y += 58
-	else:
-		var no_save_label = Label.new()
-		no_save_label.text = "(No save file)"
-		no_save_label.position = Vector2(center_x + 80, y - 20)
-		no_save_label.add_theme_font_size_override("font_size", 16)
-		add_child(no_save_label)
-		y += 58
+	# Continue Campaign Button. Shown greyed out with no save, rather than as
+	# an empty gap with a stray "(No save file)" label under New Campaign.
+	var continue_btn = _create_button("Continue Campaign", center_x, y, button_width, button_height)
+	continue_btn.pressed.connect(_on_continue_campaign_pressed)
+	continue_btn.disabled = not has_save
+	continue_btn.tooltip_text = "" if has_save else "No campaign saved yet"
+	add_child(continue_btn)
+	y += 58
 
 	# Arcade Mode Button
 	var arcade_btn = _create_button("Arcade Mode", center_x, y, button_width, button_height)

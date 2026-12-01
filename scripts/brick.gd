@@ -12,6 +12,10 @@ class_name Brick
 const BRICK_SIZE := Vector2(38, 18)
 const STANDARD_COLOR := Color(0.90, 0.18, 0.18)
 const EXPLOSIVE_COLOR := Color(1.00, 0.55, 0.15)
+## An invisible brick once its first hit has revealed it.
+const REVEALED_COLOR := Color(0.78, 0.80, 0.92)
+## A hardening brick before its first hit turns it to steel.
+const HARDENING_COLOR := Color(0.36, 0.62, 0.66)
 
 ## What struck the brick last. Classic scoring and classic capsule launches
 ## depend on the source, so every hitter stamps the brick before damaging it.
@@ -42,6 +46,9 @@ signal damaged(brick: Brick)
 ## An indestructible brick turned breakable, so it now counts toward clearing
 ## the board (classic Zap, Fireball and Multiply can all do this).
 signal became_destructible(brick: Brick)
+## A hardening brick took its first hit and is now steel. That counts as
+## clearing it, exactly as in the original.
+signal hardened(brick: Brick)
 
 func _ready():
 	add_to_group("brick")
@@ -109,8 +116,16 @@ func setup(type: String, h: int = 1, p: int = 10, c: Color = Color.RED):
 			health = -1  # sentinel: never destructible
 			points = 0
 			color = Color(0.45, 0.45, 0.5)
+		"invisible":
+			health = 1   # its first hit only reveals it (see take_damage)
+			points = 10
+		"hardening":
+			health = 1
+			points = 10
 
 	max_health = maxi(health, 1)
+	# Invisible bricks collide but are not drawn until revealed.
+	visible = brick_type != "invisible"
 	_refresh_visual()
 
 func is_indestructible() -> bool:
@@ -125,12 +140,21 @@ func ignite() -> void:
 	if was_solid:
 		became_destructible.emit(self)
 
+func reveal() -> void:
+	"""An invisible brick becomes an ordinary, visible one."""
+	if brick_type == "invisible":
+		setup("standard", 1, 10, REVEALED_COLOR)
+
 func soften() -> void:
 	"""Classic Zap: indestructible bricks turn breakable, multi-hit bricks go to
-	their last hit."""
+	their last hit, invisible bricks show, hardening bricks turn ordinary."""
 	if is_destroyed:
 		return
-	if is_indestructible():
+	if brick_type == "invisible":
+		reveal()
+	elif brick_type == "hardening":
+		setup("standard", 1, 10, STANDARD_COLOR)
+	elif is_indestructible():
 		setup("standard", 1, 10, STANDARD_COLOR)
 		became_destructible.emit(self)
 	elif brick_type == "multi_hit" and health > 1:
@@ -144,6 +168,17 @@ func take_damage(amount: int = 1) -> bool:
 	`take_damage(1)` call sites.
 	"""
 	if is_destroyed or is_indestructible():
+		return false
+
+	# The original's two transforming bricks: an invisible one is revealed as
+	# an ordinary brick, a hardening one turns to steel. Neither is destroyed.
+	if brick_type == "invisible":
+		reveal()
+		damaged.emit(self)
+		return false
+	if brick_type == "hardening":
+		setup("invulnerable", 9999, 0)
+		hardened.emit(self)
 		return false
 
 	health -= amount

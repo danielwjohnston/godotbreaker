@@ -118,6 +118,7 @@ func _ready():
 	await _test_classic_board_powerups()
 	await _test_classic_drops()
 	await _test_classic_scoring()
+	await _test_original_brick_types()
 	await _test_classic_antistall()
 	await _test_falling_bricks_floor()
 	await _test_classic_rally()
@@ -249,10 +250,10 @@ func _test_board_populated():
 
 # ------------------------------------------------------------- full board set
 
-func _unreachable_bricks(board: Dictionary) -> int:
-	"""Flood-fill from outside the grid; only indestructible cells block.
+func _unreachable_bricks(board: Dictionary, walls: String = "I", counted: String = "SMEVR") -> int:
+	"""Flood-fill from outside the grid; only `walls` cells block.
 
-	Returns the number of destructible bricks the ball could never reach.
+	Returns the number of `counted` bricks the ball could never reach.
 	"""
 	var rows: Array = board.get("rows", [])
 	var h: int = rows.size()
@@ -277,7 +278,7 @@ func _unreachable_bricks(board: Dictionary) -> int:
 				var line: String = rows[n.y - 1]
 				if n.x - 1 < line.length():
 					ch = line[n.x - 1]
-			if ch == "I":
+			if walls.contains(ch):
 				continue
 			seen[n] = true
 			queue.append(n)
@@ -287,7 +288,7 @@ func _unreachable_bricks(board: Dictionary) -> int:
 		var line: String = rows[y]
 		for x in range(mini(line.length(), w)):
 			var ch := line[x]
-			if ch == "S" or ch == "M" or ch == "E":
+			if counted.contains(ch):
 				if not seen.has(Vector2i(x + 1, y + 1)):
 					unreachable += 1
 	return unreachable
@@ -342,6 +343,28 @@ func _test_full_board_set():
 			sealed.append("%d(%d bricks)" % [level, unreachable])
 	_check("every destructible brick is reachable (no sealed boards)",
 		sealed.is_empty(), "sealed: %s" % str(sealed))
+
+	# A hardening brick is steel after its first hit, so it can wall bricks in
+	# mid-game. Assume the worst -- every one of them hardened -- and demand the
+	# rest stay reachable. (A hardened brick itself already counts as cleared.)
+	var walled: Array = []
+	var with_invisible := 0
+	var with_hardening := 0
+	for level in range(1, gen.board_count() + 1):
+		var board: Dictionary = gen.get_board_for_level(level)
+		var trapped: int = _unreachable_bricks(board, "IR", "SMEV")
+		if trapped > 0:
+			walled.append("%d(%d bricks)" % [level, trapped])
+		var text := "".join(board.get("rows", []))
+		if text.contains("V"):
+			with_invisible += 1
+		if text.contains("R"):
+			with_hardening += 1
+	_check("no brick is walled in even once every hardening brick is steel",
+		walled.is_empty(), "walled in: %s" % str(walled))
+	_check("the campaign uses the original's invisible and hardening bricks",
+		with_invisible >= 10 and with_hardening >= 10,
+		"%d boards with invisible, %d with hardening" % [with_invisible, with_hardening])
 
 	# Restore level 1 for the tests that follow.
 	for child in game.bricks_container.get_children():
@@ -2065,6 +2088,75 @@ func _test_classic_scoring():
 	hit.call(Vector2i(0, 9), H.BALL, 5)
 	_check("clearing a board adds no bonus in Classic", game.score == 10, "score %d" % game.score)
 	_check("the board did clear", game.is_board_complete_flag)
+	game.is_board_complete_flag = false   # cancels the pending transition
+
+func _test_original_brick_types():
+	print("[original brick types]  (invisible bricks; bricks that harden when hit)")
+	await _classic_reset({Vector2i(2, 2): "V", Vector2i(4, 2): "R", Vector2i(0, 9): "S"})
+	var H = load("res://scripts/brick.gd").Hit
+	var hidden = _brick_at(Vector2i(2, 2))
+	var hard = _brick_at(Vector2i(4, 2))
+	_check("all three count toward the clear", game.bricks_remaining == 3,
+		"%d remaining" % game.bricks_remaining)
+	_check("an invisible brick is not drawn", hidden != null and not hidden.visible)
+
+	# The ball must still bounce off a brick it cannot see.
+	var b = game.ball
+	var at: Vector2 = BoardGen.cell_center(Vector2i(2, 2))
+	_fly(b, Vector2(at.x, at.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y > 0.0:
+			break
+	_check("the ball bounces off an invisible brick", b.velocity.y > 0.0, str(b.velocity))
+	_check("its first hit reveals it as an ordinary brick, without destroying it",
+		is_instance_valid(hidden) and not hidden.is_destroyed and hidden.visible \
+			and hidden.brick_type == "standard")
+	_check("the reveal scores like any hit (2 x level 5)", game.score == 10, "score %d" % game.score)
+	_check("revealing does not clear it", game.bricks_remaining == 3,
+		"%d remaining" % game.bricks_remaining)
+	b.is_active = false
+
+	game.score = 0
+	hard.last_hit_by = H.BALL
+	hard.hit_level = 5
+	hard.take_damage(1)
+	_check("a hardening brick's first hit turns it to steel",
+		not hard.is_destroyed and hard.is_indestructible())
+	_check("hardening counts as clearing it, and scores the hit",
+		game.bricks_remaining == 2 and game.score == 10,
+		"%d remaining, score %d" % [game.bricks_remaining, game.score])
+	hard.take_damage(1)
+	_check("once steel it shrugs off further hits", not hard.is_destroyed)
+
+	await _classic_reset({Vector2i(2, 2): "V", Vector2i(4, 2): "R", Vector2i(0, 9): "S"})
+	game.soften_bricks()
+	var shown = _brick_at(Vector2i(2, 2))
+	var softened = _brick_at(Vector2i(4, 2))
+	_check("Zap reveals invisible bricks", shown != null and shown.visible \
+		and shown.brick_type == "standard")
+	_check("Zap turns hardening bricks ordinary", softened != null \
+		and softened.brick_type == "standard")
+
+	await _classic_reset({Vector2i(4, 2): "R", Vector2i(0, 9): "S"})
+	game.powerup_manager.activate_powerup(PU.Type.THRU_BRICK)
+	at = BoardGen.cell_center(Vector2i(4, 2))
+	_fly(game.ball, Vector2(at.x, at.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if game.ball.position.y < at.y - 20.0:
+			break
+	_check("Thru destroys a hardening brick before it can harden",
+		_brick_at(Vector2i(4, 2)) == null and game.bricks_remaining == 1,
+		"%d remaining" % game.bricks_remaining)
+	game.powerup_manager.clear_all()
+
+	# The board completes when its last brick hardens.
+	await _classic_reset({Vector2i(4, 2): "R"})
+	var last = _brick_at(Vector2i(4, 2))
+	last.last_hit_by = H.BALL
+	last.take_damage(1)
+	_check("hardening the last brick clears the board", game.is_board_complete_flag)
 	game.is_board_complete_flag = false   # cancels the pending transition
 
 func _test_classic_antistall():

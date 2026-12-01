@@ -164,6 +164,8 @@ func _ready():
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	playfield.process_mode = Node.PROCESS_MODE_PAUSABLE
 
+	_fit_window_to_screen()
+
 	# Centre the logical playfield in whatever viewport we actually got, and
 	# frame the leftover space rather than leaving it bare.
 	_centre_playfield()
@@ -289,6 +291,44 @@ func _on_menu_arcade():
 	build_board()
 	reset_ball()
 	_close_menu()
+
+func _fit_window_to_screen():
+	"""Open at the largest quarter-step multiple of 640x480 that fits the
+	screen. A fixed 1280x960 window ran off a laptop screen 900 px tall; a
+	1440x900 display now gets 960x720, a 1080p one 1280x960."""
+	if DisplayServer.get_name() == "headless":
+		return
+	if DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_WINDOWED:
+		return
+	var screen := DisplayServer.window_get_current_screen()
+	var usable := DisplayServer.screen_get_usable_rect(screen)
+	var base: Vector2 = PlayfieldCfg.SIZE
+	# Leave room for the title bar and the window frame.
+	var room := Vector2(usable.size) - Vector2(24.0, 72.0)
+	var fit := minf(room.x / base.x, room.y / base.y)
+	var scale := maxf(1.0, floorf(fit * 4.0) / 4.0)
+	var size := Vector2i(base * scale)
+	DisplayServer.window_set_size(size)
+	DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
+
+func is_playing() -> bool:
+	"""True while the player is actually controlling the paddle."""
+	return not awaiting_menu and not get_tree().paused and not is_game_over \
+		and not (game_over_screen and game_over_screen.is_entering_name)
+
+func _update_mouse_mode():
+	"""Hide the cursor and keep it inside the window while playing: the paddle
+	follows the mouse, so a cursor that strays past the window edge loses the
+	paddle mid-rally. Menus, pause and game over get the cursor back."""
+	var wanted := Input.MOUSE_MODE_CONFINED_HIDDEN if is_playing() \
+		else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != wanted:
+		Input.mouse_mode = wanted
+
+func _notification(what: int):
+	# Switching away mid-rally must not cost a life: pause instead.
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and is_playing():
+		_toggle_pause()
 
 func _centre_playfield():
 	var vp: Vector2 = get_viewport().get_visible_rect().size
@@ -812,6 +852,20 @@ func _on_brick_damaged(brick):
 func _on_brick_became_destructible(_brick):
 	bricks_remaining += 1
 
+func _on_brick_hardened(brick):
+	"""A hardening brick's first hit turned it to steel: in the original that
+	counts as clearing it, and the hit scores."""
+	_stall_timer = 0.0
+	audio_manager.play_brick_damaged()
+	bricks_remaining -= 1
+	if Rules.on("modern_scoring"):
+		score += int(round(10 * speed_score_multiplier()))
+	else:
+		score += classic_hit_points(brick, false)
+	score_changed.emit(score)
+	if bricks_remaining <= 0 and not _resolving_explosions:
+		_board_complete()
+
 func classic_hit_points(brick, destroyed: bool) -> int:
 	"""The original's points for one hit: 2 x the ball's speed level, or a flat
 	4 for bullets and explosions. An explosive brick also scores 4 for its own
@@ -1100,6 +1154,7 @@ func shake_screen(intensity: float = 5.0):
 func _process(delta):
 	if _swallow_click_frames > 0:
 		_swallow_click_frames -= 1
+	_update_mouse_mode()
 
 	if shake_intensity > 0.0:
 		shake_intensity = move_toward(shake_intensity, 0.0, shake_decay * delta * maxf(shake_intensity, 1.0))

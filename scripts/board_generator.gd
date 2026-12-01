@@ -114,7 +114,8 @@ static func in_grid(cell: Vector2i) -> bool:
 
 static func spawn_brick(cell: Vector2i, ch: String, bricks_container: Node, game_ref):
 	"""Place one brick on the grid and wire it to the game. Board letters:
-	S standard, M multi-hit, E explosive, I indestructible."""
+	S standard, M multi-hit, E explosive, I indestructible, V invisible,
+	R hardening (turns indestructible when first hit)."""
 	var brick = BrickScript.new()
 	brick.position = cell_center(cell)
 	bricks_container.add_child(brick)
@@ -124,9 +125,12 @@ static func spawn_brick(cell: Vector2i, ch: String, bricks_container: Node, game
 		"M": brick.setup("multi_hit", 3, 20, Color(0.25, 0.45, 0.95))
 		"E": brick.setup("explosive", 1, 50, BrickScript.EXPLOSIVE_COLOR)
 		"I": brick.setup("invulnerable", 9999, 0, Color(0.45, 0.45, 0.50))
+		"V": brick.setup("invisible", 1, 10, BrickScript.REVEALED_COLOR)
+		"R": brick.setup("hardening", 1, 10, BrickScript.HARDENING_COLOR)
 		_:  brick.setup("standard", 1, 10, BrickScript.STANDARD_COLOR)
 
 	brick.destroyed.connect(game_ref._on_brick_destroyed)
 	brick.damaged.connect(game_ref._on_brick_damaged)
 	brick.became_destructible.connect(game_ref._on_brick_became_destructible)
+	brick.hardened.connect(game_ref._on_brick_hardened)
 	return brick
