@@ -16,7 +16,7 @@ runs:
   steps:
     - name: Cache Godot binary
       id: cache-godot
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.cache/godot/${{ inputs.version }}-stable
         key: godot-bin-linux-x86_64-${{ inputs.version }}-stable
@@ -45,7 +45,7 @@ runs:
     - name: Cache Godot export templates
       if: inputs.with-templates == 'true'
       id: cache-templates
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.local/share/godot/export_templates/${{ inputs.version }}.stable
         key: godot-templates-${{ inputs.version }}-stable
