@@ -22,6 +22,10 @@ func _ready():
 	game.main_menu.open_guide()
 	await _shoot("01c_powerup_guide")
 	game.main_menu.close_guide()
+	game.main_menu.open_editor()
+	game.main_menu.editor.select_board(33)
+	await _shoot("01d_board_editor")
+	game.main_menu.editor.close()
 
 	# Dismiss the title menu into play.
 	game._on_menu_arcade()

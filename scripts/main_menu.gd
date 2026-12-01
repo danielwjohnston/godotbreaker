@@ -4,6 +4,8 @@ class_name MainMenu
 const Rules = preload("res://scripts/rules.gd")
 const PowerUpScript = preload("res://scripts/powerup.gd")
 const PowerUpIconScript = preload("res://scripts/powerup_icon.gd")
+const TitleEffectsScript = preload("res://scripts/title_effects.gd")
+const BoardEditorScript = preload("res://scripts/board_editor.gd")
 
 ## The original's title screen carried a bonus table; this is ours. Effects are
 ## the Classic ones -- the remix is described on the Rules screen.
@@ -31,6 +33,7 @@ const GUIDE := [
 signal start_new_campaign
 signal continue_campaign
 signal play_arcade
+signal play_board(level: int)
 
 var campaign_persistence: CampaignPersistence
 var has_save: bool = false
@@ -43,6 +46,8 @@ var addon_boxes: Dictionary = {}       # addon key -> CheckBox
 var _rules_label: Label
 var _preset_label: Label
 var guide_panel: Control
+var editor
+var _board_generator
 
 func _ready():
 	# Create background
@@ -51,6 +56,9 @@ func _ready():
 	bg.anchor_right = 1.0
 	bg.anchor_bottom = 1.0
 	add_child(bg)
+
+	# Copper bars, dot flags and the scroller sit behind everything else.
+	add_child(TitleEffectsScript.new())
 
 	# Title
 	var title = Label.new()
@@ -105,24 +113,40 @@ func _ready():
 	add_child(arcade_btn)
 	y += 48
 
-	var rules_btn = _create_button("Rules & Addons", center_x, y, button_width, button_height)
-	rules_btn.pressed.connect(open_options)
-	add_child(rules_btn)
-	y += 48
-
-	var guide_btn = _create_button("Power-ups & Controls", center_x, y, button_width, button_height)
-	guide_btn.pressed.connect(open_guide)
-	add_child(guide_btn)
-	y += 48
-
-	# Quit Button
-	var quit_btn = _create_button("Quit", center_x, y, button_width, button_height)
-	quit_btn.pressed.connect(_on_quit_pressed)
-	add_child(quit_btn)
+	# The rest in pairs, half width, to leave the bottom to the scroller.
+	var half: int = (button_width - 8) / 2
+	var pairs := [[["Rules & Addons", open_options], ["Power-ups & Keys", open_guide]],
+		[["Board Editor", open_editor], ["Quit", _on_quit_pressed]]]
+	for pair in pairs:
+		var x: int = center_x
+		for spec in pair:
+			var b := _create_button(spec[0], x, y, half, button_height)
+			b.add_theme_font_size_override("font_size", 15)
+			b.pressed.connect(spec[1])
+			add_child(b)
+			x += half + 8
+		y += 48
 
 	_build_options_panel()
 	_build_guide_panel()
+	editor = BoardEditorScript.new()
+	editor.visible = false
+	add_child(editor)
+	editor.play_board.connect(func(level): play_board.emit(level))
 	_refresh_rules_ui()
+
+func set_board_generator(gen) -> void:
+	_board_generator = gen
+	editor.setup(gen)
+
+func open_editor():
+	"""The original opened its editor with Ctrl-F1 at the title screen."""
+	if _board_generator == null:
+		return
+	editor.open()
+
+func editor_open() -> bool:
+	return editor != null and editor.visible
 
 func _build_guide_panel():
 	guide_panel = Control.new()
@@ -330,4 +354,6 @@ func show_menu():
 		options_panel.visible = false
 	if guide_panel:
 		guide_panel.visible = false
+	if editor:
+		editor.visible = false
 	_refresh_rules_ui()

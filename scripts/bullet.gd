@@ -41,7 +41,7 @@ func _on_body_entered(body):
 		body.last_hit_by = Brick.Hit.BULLET
 		if pierce:
 			hit_brick.emit(body)
-			body.destroy()
+			body.smash()
 			return
 		if body.is_indestructible():
 			queue_free()

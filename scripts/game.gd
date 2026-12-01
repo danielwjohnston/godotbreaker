@@ -229,6 +229,8 @@ func _ready():
 	main_menu.start_new_campaign.connect(_on_menu_new_campaign)
 	main_menu.continue_campaign.connect(_on_menu_continue_campaign)
 	main_menu.play_arcade.connect(_on_menu_arcade)
+	main_menu.play_board.connect(_on_menu_play_board)
+	main_menu.set_board_generator(board_generator)
 
 	_connect_primary_ball(ball)
 
@@ -287,6 +289,21 @@ func _on_menu_continue_campaign():
 	if campaign_manager:
 		current_level = maxi(campaign_manager.current_level, 1)
 		campaign_manager.start_level(current_level)
+	build_board()
+	reset_ball()
+	_close_menu()
+
+func _on_menu_play_board(level: int):
+	"""Play one board from the editor, from a fresh start."""
+	_apply_rules()
+	use_campaign_mode = true
+	current_level = clampi(level, 1, board_generator.board_count())
+	score = 0
+	lives = STARTING_LIVES
+	is_game_over = false
+	score_changed.emit(score)
+	lives_changed.emit(lives)
+	powerup_manager.clear_all()
 	build_board()
 	reset_ball()
 	_close_menu()
@@ -363,6 +380,14 @@ func _input(event: InputEvent):
 	# The dev console works everywhere, including on the title screen and while
 	# paused -- that is the point of it.
 	if event is InputEventKey and event.pressed and not event.echo:
+		# The board editor owns the keyboard while it is open.
+		if awaiting_menu and main_menu and main_menu.editor_open():
+			return
+		# The original's Ctrl-F1 at the title screen opens the board editor.
+		if awaiting_menu and event.ctrl_pressed and event.keycode == KEY_F1 and main_menu:
+			main_menu.open_editor()
+			get_viewport().set_input_as_handled()
+			return
 		if dev_console and dev_console.handle_key(event):
 			get_viewport().set_input_as_handled()
 			return
@@ -1031,6 +1056,8 @@ func _maybe_drop_capsule(brick):
 		if rng.randf() < powerup_drop_chance:
 			var pool := droppable_now()
 			_drop_powerup(brick.position, pool[rng.randi() % pool.size()], brick)
+		return
+	if brick.smashed_early:
 		return
 	if rng.randf() < classic_drop_chance and capsules_in_play() == 0:
 		_drop_powerup(brick.position, classic_drop_kind(), brick)

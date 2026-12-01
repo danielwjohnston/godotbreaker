@@ -23,7 +23,7 @@ const PU = preload("res://scripts/powerup.gd")
 ## user://, which made it both non-hermetic (a prior play session changed the
 ## result) and destructive. Saves are stashed before the run and restored after.
 const USER_SAVES := ["user://dx_ball_scores.json", "user://dx_ball_campaign.save",
-	"user://dx_ball_settings.cfg"]
+	"user://dx_ball_settings.cfg", "user://dx_ball_boards.txt"]
 var _stashed: Dictionary = {}
 
 var game: Node
@@ -114,6 +114,7 @@ func _ready():
 	await _test_rules_presets()
 	await _test_rules_screen()
 	await _test_music()
+	await _test_board_editor()
 	await _test_classic_ball()
 	await _test_classic_powerups()
 	await _test_classic_board_powerups()
@@ -1770,6 +1771,79 @@ func _test_music():
 	await get_tree().process_frame
 	_check("unpausing lets it go on", not am.music_player.stream_paused)
 
+func _test_board_editor():
+	print("[board editor]  (the original shipped one; Ctrl-F1 at the title)")
+	var menu = game.main_menu
+	var gen = game.board_generator
+	game._open_menu()
+	await get_tree().process_frame
+	var ctrl_f1 := InputEventKey.new()
+	ctrl_f1.keycode = KEY_F1
+	ctrl_f1.ctrl_pressed = true
+	ctrl_f1.pressed = true
+	Input.parse_input_event(ctrl_f1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ed = menu.editor
+	_check("Ctrl-F1 at the title opens the board editor", menu.editor_open())
+	_check("it edits every board in the campaign", ed.boards.size() == gen.board_count(),
+		"%d of %d" % [ed.boards.size(), gen.board_count()])
+	# A zero-size Control draws nothing behind it and receives no clicks.
+	_check("the editor covers the whole screen, so it can be clicked",
+		ed.size == Vector2(640, 480) and menu.get_child(1).size == Vector2(640, 480),
+		"editor %s, title effects %s" % [ed.size, menu.get_child(1).size])
+
+	_press(KEY_3)
+	await get_tree().process_frame
+	_check("number keys pick the brick (3 = explosive)", ed.PALETTE[ed.brush][0] == "E")
+	ed.select_board(0)
+	var target := Vector2i(0, 12)
+	_check("the editor paints on the real grid",
+		ed.cell_at(BoardGen.cell_center(target)) == target)
+	ed.paint(target, "E")
+	_check("painting changes the board and marks it unsaved",
+		ed.letter_at(target) == "E" and ed.dirty)
+
+	# Steel all round a brick: the editor must warn that it cannot be reached.
+	var walled := Vector2i(10, 11)
+	ed.paint(walled, "S")
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		ed.paint(walled + d, "I")
+	_check("it warns when a brick is walled in", ed.walled_in() >= 1 \
+		and ed._status.text.contains("never be reached"), ed._status.text)
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		ed.paint(walled + d, ".")
+	ed.paint(walled, ".")
+
+	var saved: bool = ed.save()
+	_check("saving writes the player's board set and plays from it",
+		saved and FileAccess.file_exists(gen.USER_BOARD_PATH) and gen.using_custom)
+	var reloaded = load("res://scripts/board_generator.gd").new()
+	add_child(reloaded)
+	await get_tree().process_frame
+	var row: String = reloaded.get_board_for_level(1)["rows"][12]
+	_check("the edit survives a reload", reloaded.using_custom and row.length() > 0 \
+		and row[0] == "E", "row 13 = '%s'" % row)
+	reloaded.queue_free()
+
+	ed.play_current()
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	_check("Play starts that board", not game.awaiting_menu and game.current_level == 1 \
+		and _brick_at(target) != null and _brick_at(target).brick_type == "explosive")
+
+	game._open_menu()
+	menu.open_editor()
+	ed.reset_to_originals()
+	_check("Originals asks twice before discarding edits", gen.using_custom)
+	ed.reset_to_originals()
+	_check("and then restores the shipped boards",
+		not gen.using_custom and not FileAccess.file_exists(gen.USER_BOARD_PATH) \
+			and ed.letter_at(target) != "E")
+	ed.close()
+	game._on_menu_arcade()
+	await get_tree().physics_frame
+
 func _test_classic_ball():
 	print("[classic: ball]  (8 fixed angles, integer speed levels, 60 fps whole pixels)")
 	# Golden vectors: these three are the original's own recorded velocities.
@@ -2208,6 +2282,25 @@ func _test_original_brick_types():
 		_brick_at(Vector2i(4, 2)) == null and game.bricks_remaining == 1,
 		"%d remaining" % game.bricks_remaining)
 	game.powerup_manager.clear_all()
+
+	# Thru rolls no capsule for a brick it smashes early, as in the original.
+	await _classic_reset({Vector2i(3, 2): "M", Vector2i(8, 2): "S", Vector2i(0, 9): "S"})
+	game.classic_drop_chance = 1.0
+	game.powerup_manager.activate_powerup(PU.Type.THRU_BRICK)
+	var tough = _brick_at(Vector2i(3, 2))
+	tough.last_hit_by = H.BALL
+	tough.smash()
+	await get_tree().physics_frame
+	var after_tough: int = game.capsules_in_play()
+	var plain = _brick_at(Vector2i(8, 2))
+	plain.last_hit_by = H.BALL
+	plain.smash()
+	await get_tree().physics_frame
+	_check("Thru rolls no capsule for a multi-hit brick it smashes early; an ordinary one can",
+		after_tough == 0 and game.capsules_in_play() == 1,
+		"after multi-hit %d, after ordinary %d" % [after_tough, game.capsules_in_play()])
+	game.powerup_manager.clear_all()
+	game._clear_falling_powerups()
 
 	# The board completes when its last brick hardens.
 	await _classic_reset({Vector2i(4, 2): "R"})

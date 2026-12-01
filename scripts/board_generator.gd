@@ -22,10 +22,15 @@ const START_Y := 60.0
 ## that grid floor is what stops Falling Bricks reaching the ball-loss line.
 const GRID_ROWS := 14
 
+## The player's own edits from the board editor. When present it replaces the
+## shipped set, as the original's editor rewrote its DEFAULT.BDS.
+const USER_BOARD_PATH := "user://dx_ball_boards.txt"
 ## Used only if the data file is missing or empty, so the game still runs.
 const FALLBACK := ["SSSSSSSSSSSS", "SSSSSSSSSSSS", "SSSSSSSSSSSS"]
 
 var boards: Array = []      # Array[Dictionary]: {name: String, rows: Array[String]}
+## True when the boards came from the player's edited set.
+var using_custom: bool = false
 
 func _ready():
 	load_boards()
@@ -33,10 +38,16 @@ func _ready():
 func load_boards() -> int:
 	boards.clear()
 	var text := ""
-	if FileAccess.file_exists(BOARD_PATH):
-		var f := FileAccess.open(BOARD_PATH, FileAccess.READ)
+	using_custom = false
+	for path in [USER_BOARD_PATH, BOARD_PATH]:
+		if not FileAccess.file_exists(path):
+			continue
+		var f := FileAccess.open(path, FileAccess.READ)
 		if f:
 			text = f.get_as_text()
+		if not text.strip_edges().is_empty():
+			using_custom = path == USER_BOARD_PATH
+			break
 	if text.strip_edges().is_empty():
 		push_warning("BoardGenerator: %s missing or empty; using fallback board" % BOARD_PATH)
 		boards.append({"name": "Fallback", "rows": FALLBACK.duplicate()})
@@ -63,6 +74,77 @@ func load_boards() -> int:
 		boards.append({"name": current_name, "rows": current_rows})
 
 	return boards.size()
+
+func save_custom(edited: Array) -> bool:
+	"""Write an edited board set to the player's file and play from it."""
+	var f := FileAccess.open(USER_BOARD_PATH, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(board_text(edited))
+	f = null
+	return load_boards() > 0 and using_custom
+
+func reset_custom() -> void:
+	"""Back to the shipped boards."""
+	if FileAccess.file_exists(USER_BOARD_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(USER_BOARD_PATH))
+	load_boards()
+
+static func board_text(board_set: Array) -> String:
+	"""The data-file form of a board set. Empty cells are written as '.', since
+	a row of spaces would read back as the blank line that ends a board."""
+	var out := "# DX-Ball campaign board set (edited in the game's board editor)\n"
+	out += "# S standard  M multi-hit  E explosive  I indestructible\n"
+	out += "# V invisible  R hardening (turns indestructible when hit)  . empty\n\n"
+	for board in board_set:
+		out += "# %s\n" % board.get("name", "Untitled")
+		var lines: Array = []
+		for row in board.get("rows", []):
+			var cells: String = String(row).replace(" ", ".").substr(0, GRID_COLS)
+			while cells.ends_with("."):
+				cells = cells.left(cells.length() - 1)
+			lines.append(cells if not cells.is_empty() else ".")
+		while lines.size() > 1 and lines[-1] == ".":
+			lines.pop_back()
+		if lines.is_empty():
+			lines.append(".")
+		for line in lines:
+			out += line + "\n"
+		out += "\n"
+	return out
+
+static func unreachable(rows: Array, walls: String = "I", counted: String = "SMEVR") -> int:
+	"""Bricks the ball can never reach: a flood fill from outside the grid in
+	which only `walls` cells block. Pass walls "IR" for the worst case, every
+	hardening brick already steel."""
+	var h: int = rows.size()
+	if h == 0:
+		return 0
+	var w: int = GRID_COLS
+	var seen := {Vector2i(0, 0): true}
+	var queue: Array = [Vector2i(0, 0)]
+	while not queue.is_empty():
+		var cur: Vector2i = queue.pop_back()
+		for d in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
+			var n: Vector2i = cur + d
+			if n.x < 0 or n.x > w + 1 or n.y < 0 or n.y > h + 1 or seen.has(n):
+				continue
+			var ch := " "
+			if n.y >= 1 and n.y <= h and n.x >= 1 and n.x <= w:
+				var line: String = rows[n.y - 1]
+				if n.x - 1 < line.length():
+					ch = line[n.x - 1]
+			if walls.contains(ch):
+				continue
+			seen[n] = true
+			queue.append(n)
+	var trapped := 0
+	for y in range(h):
+		var line: String = rows[y]
+		for x in range(mini(line.length(), w)):
+			if counted.contains(line[x]) and not seen.has(Vector2i(x + 1, y + 1)):
+				trapped += 1
+	return trapped
 
 func board_count() -> int:
 	return maxi(boards.size(), 1)

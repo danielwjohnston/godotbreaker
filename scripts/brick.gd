@@ -35,6 +35,10 @@ var hit_level: int = 5
 ## The striking ball's velocity BEFORE it bounced, px/sec. A classic capsule
 ## leaves the brick with this velocity's x and half its y.
 var hit_velocity: Vector2 = Vector2.ZERO
+## Destroyed outright by Thru Brick while it still had more to it than one
+## ordinary hit (a multi-hit brick not on its last hit, a hidden, hardening or
+## steel brick). The original rolls no capsule for those.
+var smashed_early: bool = false
 
 var _visual: ColorRect
 var _lit: ColorRect
@@ -139,6 +143,12 @@ func ignite() -> void:
 	setup("explosive", 1, 50, EXPLOSIVE_COLOR)
 	if was_solid:
 		became_destructible.emit(self)
+
+func smash() -> void:
+	"""Thru Brick: destroy outright, whatever is left of it."""
+	smashed_early = is_indestructible() or brick_type in ["invisible", "hardening"] \
+		or (brick_type == "multi_hit" and health > 1)
+	destroy()
 
 func reveal() -> void:
 	"""An invisible brick becomes an ordinary, visible one."""

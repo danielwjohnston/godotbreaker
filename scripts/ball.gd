@@ -650,7 +650,7 @@ func _classic_strike(brick) -> void:
 	if classic_fire:
 		brick.ignite()
 	if classic_thru:
-		brick.destroy()
+		brick.smash()
 	else:
 		brick.take_damage(1)
 
