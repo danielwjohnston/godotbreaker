@@ -36,6 +36,9 @@ the data packed inside the Windows and macOS builds.
 - `-- --self-test` makes a shipped build run the suite; CI's new `launch` job
   runs it in the exported program on Windows, macOS and Linux runners. Release
   templates refuse a scene path, so this is the only way into a real build.
+  First run: the Windows and Linux programs passed every check; on macOS one
+  check failed from test timing on a slow runner (D-059), fixed and reproduced
+  here with `--max-fps 10`.
 
 **2026-12-01 — finishing the port:**
 - Original brick types: invisible (`V`) and hardening (`R`), in boards 30+/34+.

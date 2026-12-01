@@ -386,7 +386,25 @@ func _click_left(at_x: float):
 	click.button_index = MOUSE_BUTTON_LEFT
 	click.pressed = true
 	click.position = Vector2(at_x, 400.0)
+	# Synthetic input is delivered at once, here and everywhere in this suite.
+	# Queued, it waits for the next main-loop iteration, and a machine running
+	# behind does several physics steps per iteration: the macOS CI runner
+	# checked the serve before the click had arrived.
 	Input.parse_input_event(click)
+	Input.flush_buffered_events()
+
+func _clicks_accepted():
+	"""Wait out the click-swallow window the game opens when a menu closes. It
+	counts render frames, and a machine running behind renders once per several
+	physics steps."""
+	while game._swallow_click_frames > 0:
+		await get_tree().process_frame
+
+func _after_process():
+	"""Wait until the game's _process has run. process_frame is emitted BEFORE
+	the frame's _process calls, so one await is not enough."""
+	await get_tree().process_frame
+	await get_tree().process_frame
 
 func _test_serve_from_paddle():
 	print("[serve]")
@@ -407,11 +425,13 @@ func _test_serve_from_paddle():
 		"ball.y=%.1f paddle.y=%.1f" % [game.ball.position.y, game.paddle.position.y])
 
 	# An intentional click launches, exactly like SPACE.
+	await _clicks_accepted()
 	_click_left(game.paddle.position.x)
 	await _run_frames(3)
 	_check("left click launches the ball",
 		game.ball.is_active and not game.ball.is_parked,
-		"is_active=%s is_parked=%s" % [game.ball.is_active, game.ball.is_parked])
+		"is_active=%s is_parked=%s swallow=%d" % [game.ball.is_active, game.ball.is_parked,
+			game._swallow_click_frames])
 
 	# NOTE ON COVERAGE: the OS mouse -> viewport mapping is NOT asserted here.
 	# Synthesised events do not move a real cursor, so get_global_mouse_position()
@@ -728,6 +748,7 @@ func _test_timed_powerup_effects():
 	_check("guns still armed before the click", game.paddle.guns_active)
 	_check("guns do NOT auto-fire", _count_group("bullet") == 0,
 		"%d bullets appeared unprompted" % _count_group("bullet"))
+	await _clicks_accepted()
 	_click_left(game.paddle.position.x)
 	await _run_frames(3)
 	_check("left click fires the guns", _count_group("bullet") > 0,
@@ -1447,6 +1468,9 @@ func _clear_all_bricks():
 func _probe_free_flight(hz: int, seconds: float) -> Vector2:
 	"""Fly the ball with no obstacles for a fixed SIMULATED duration."""
 	Engine.physics_ticks_per_second = hz
+	# The step length is fixed per main-loop iteration: finish this one, or a
+	# machine running behind spends its remaining steps at the old rate.
+	await get_tree().process_frame
 	game.powerup_manager.clear_all()
 	# Align to a physics-frame boundary BEFORE seeding state. Without this the
 	# first await can consume a partial step, and the resulting off-by-one step
@@ -1467,6 +1491,7 @@ func _probe_free_flight(hz: int, seconds: float) -> Vector2:
 func _probe_paddle_bounce(hz: int) -> Dictionary:
 	"""Drop the ball straight onto the paddle and see if it is returned."""
 	Engine.physics_ticks_per_second = hz
+	await get_tree().process_frame   # see _probe_free_flight
 	game.powerup_manager.clear_all()
 	game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
 	game.paddle.target_x = 320.0
@@ -1593,6 +1618,7 @@ func _test_high_scores():
 	key.keycode = KEY_R
 	key.pressed = true
 	Input.parse_input_event(key)
+	Input.flush_buffered_events()
 	await get_tree().physics_frame
 	_check("game does not steal keys during initials entry",
 		game.current_level == before_level and game.game_over_screen.is_entering_name)
@@ -1725,6 +1751,7 @@ func _press(keycode: int):
 	key.keycode = keycode
 	key.pressed = true
 	Input.parse_input_event(key)
+	Input.flush_buffered_events()
 
 func _test_music():
 	print("[music]  (our own tunes; F5 next tune, F6 music off/on, as in the original)")
@@ -1795,6 +1822,7 @@ func _test_board_editor():
 	ctrl_f1.ctrl_pressed = true
 	ctrl_f1.pressed = true
 	Input.parse_input_event(ctrl_f1)
+	Input.flush_buffered_events()
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var ed = menu.editor
@@ -2036,6 +2064,7 @@ func _test_classic_powerups():
 		"%d bullets survived" % _count_group("bullet"))
 	game.reset_ball()
 	await get_tree().physics_frame
+	await _clicks_accepted()
 	_click_left(game.paddle.position.x)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
@@ -2383,19 +2412,24 @@ func _test_classic_finish_details():
 	await _classic_reset({Vector2i(1, 1): "S"})
 	for i in range(4):
 		await get_tree().physics_frame
+	await _after_process()   # the hum is updated in _process
 	var am = game.audio_manager
 	var quiet: float = am.voltage_player.volume_db
 	_check("one brick left: the fuse hums", am.is_voltage_playing(), "%.1f dB" % quiet)
 	game._last_brick_timer = game._last_brick_fuse * 0.1
 	for i in range(2):
 		await get_tree().physics_frame
+	await _after_process()
 	var loud: float = am.voltage_player.volume_db
 	_check("the hum grows louder as the fuse burns down", loud > quiet + 20.0,
 		"%.1f dB -> %.1f dB" % [quiet, loud])
 	game._last_brick_timer = 0.001
 	for i in range(3):
 		await get_tree().physics_frame
-	_check("the strike silences it", not am.is_voltage_playing())
+	await _after_process()
+	_check("the strike silences it", not am.is_voltage_playing(),
+		"bricks %d, fuse %.2f s, board complete %s" % [game.bricks_remaining,
+			game._last_brick_timer, game.is_board_complete_flag])
 	game.is_board_complete_flag = false
 
 func _test_classic_antistall():
