@@ -18,9 +18,27 @@ with the modern feel) or **All New** (every addon). See
 
 ## Project Status
 
-**Stage 0 — Environment Reconnaissance** (IN PROGRESS)
+**Version 1.0.0 — feature-complete port.** The original's rules (Classic), its
+brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
+ending, high scores, saved progress, music, a power-up guide, a rules screen,
+the board editor and the title's demo-scene dressing are all in, and every rule
+is asserted by the test suite (292 checks). Builds export for Windows, Linux
+and macOS. See [SESSION_STATE.md](SESSION_STATE.md) and
+[docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
 
-See [SESSION_STATE.md](SESSION_STATE.md) for current progress and next actions.
+## Playing
+
+| Input | Does |
+|---|---|
+| Mouse | Moves the paddle (the cursor is hidden and kept in the window while you play) |
+| Click or Space | Serves, lets go of a grabbed ball, fires the guns |
+| P or Esc | Pause (switching to another window pauses too) |
+| F5 / F6 / F7 | Next tune / music off-on / sound effects off-on |
+| R / Q | Restart / quit |
+| Ctrl-F1 at the title | Board editor (also on the title menu) |
+
+The title menu also has **Rules & Addons** (Classic, Combo, All New, or your
+own mix) and **Power-ups & Keys**, a guide to every capsule.
 
 ## Development Framework
 
@@ -100,21 +118,24 @@ dx-ball-godot/
   - Select ARM64 macOS native build
   - Install before proceeding to Stage 1
 
-## Getting Started (Once Godot is Installed)
+## Building and testing
+
+Needs Godot 4.7.2 and, for exports, its export templates.
 
 ```bash
-# Clone/enter the repository
-cd ~/Projects/dx-ball-godot
-
-# Open project in Godot
-godot -e
-
-# Run tests (when available)
-# (TBD)
-
-# Build for macOS
-# (TBD in Stage 12)
+godot -e                                             # open in the editor
+godot --headless res://scenes/test_runner.tscn       # the suite: 292 checks
+godot --headless --path . --export-release "macOS"   build/macOS/DX-Ball.zip
+godot --headless --path . --export-release "Windows" build/Windows/DX-Ball.exe
+godot --headless --path . --export-release "Linux"   build/Linux/DX-Ball.x86_64
+python3 tools/gen_boards.py   # regenerate the campaign
+python3 tools/gen_audio.py    # regenerate the sound effects
+python3 tools/gen_music.py    # regenerate the music (numpy + ffmpeg)
 ```
+
+The macOS build is universal and ad-hoc signed, not notarized: open it the first
+time with right-click → Open, or System Settings → Privacy & Security → Open
+Anyway.
 
 ## Philosophy
 

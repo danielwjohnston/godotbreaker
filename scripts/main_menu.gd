@@ -188,7 +188,7 @@ func _build_guide_panel():
 		desc.clip_text = true
 
 	for line in [["Mouse moves the paddle  ·  click or Space serves, lets go and fires", 400],
-			["P or Esc pauses  ·  F5 next tune  ·  F6 music on/off", 416]]:
+			["P or Esc pauses  ·  F5 next tune  ·  F6 music on/off  ·  F7 sound on/off", 416]]:
 		var keys := _guide_label(line[0], 11, Color(1.0, 0.86, 0.3),
 			Vector2(0, line[1]), Vector2(640, 16))
 		keys.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

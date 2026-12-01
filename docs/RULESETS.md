@@ -137,21 +137,36 @@ bricks included. Only explosive neighbours carry the chain on.
 
 ---
 
+## Bricks
+
+| Letter | Brick | Original behaviour |
+|---|---|---|
+| `S` | Standard | One hit. |
+| `M` | Multi-hit | Three hits; every hit scores. |
+| `E` | Explosive | Its blast takes the 3×3 block around it. |
+| `I` | Steel | Indestructible (Thru, blasts and Zap aside). |
+| `V` | Invisible | Not drawn; the first hit reveals it as an ordinary brick and scores, the second destroys it. Zap reveals it. |
+| `R` | Hardening | The first hit turns it to steel, which counts as clearing it and scores. Zap turns it ordinary; Thru or a blast destroys it first. |
+
+Invisible bricks appear from board 30 and hardening ones from board 34. The
+suite checks every board stays winnable even once every hardening brick is
+steel.
+
 ## Known deviations from the original
 
-Deliberate or not yet done. None of them is hidden by a toggle.
+All deliberate. None of them is hidden by a toggle.
 
 | Area | Original | Here |
 |---|---|---|
 | Brick grid | 20 × 20 cells of 30 × 15 px | 12 × 14 cells of 40 × 20 px — our boards are authored for it |
 | Board content | `DEFAULT.BDS` layouts | Our own 50 boards (not copied) |
+| Art, sound, music | The original's sprites, WAVs and MIDI tunes | Our own: drawn and synthesised from code |
 | Paddle base width | Stored in the original's sprite file (not available) | **73 px, inferred**: the reconstruction records 146 in a live run and 219 in its fixtures, 2× and 3× of 73 — the only integer base from which both are reachable. The remixed rules keep 60. |
-| Brick types | Also invisible bricks (revealed by a hit or by Zap) and bricks that turn indestructible when hit | Not implemented yet |
-| Last-brick fuse | Wall-clock time, rising "voltage" hum | Game time (stops on pause); no hum yet |
-| Capsule catch | Paddle box inset 5 px each side | Full paddle width |
-| Blast chain | Spreads a few frames per step | Instant |
-| Thru through a multi-hit brick | No capsule roll | Rolls like any destroyed brick |
-| Fireball / small-ball sprites | Distinct sprites and fire particles | Not drawn differently yet |
+| Last-brick fuse | Wall-clock time | Game time, so it stops while paused |
+
+Closed on 2026-12-01: invisible and hardening bricks, the rising fuse hum, the
+5 px capsule-catch inset, blast chains spreading a step every 4 frames, no
+capsule roll for bricks Thru smashes early, and a fireball that looks like one.
 
 Everything else in "Classic rules" above is asserted in `scripts/gameplay_test.gd`
 (sections headed `classic:`).

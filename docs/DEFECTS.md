@@ -352,3 +352,13 @@ verdicts; they are recorded as failures, not as clean results.
 |---|---|---|
 | D-052 | LOW | **The suite is not bit-reproducible run to run** even with D-051 fixed: respawn and transition timers count process time, so two runs of the same code print different scores from the life-loss tests onward. Checks do not depend on exact scores there, but a bit-exact regression diff is not possible yet. |
 | D-053 | LOW | **Remixed Grab release restarts the ball at serve speed** (`launch()` resets the modern speed), which undercuts "hold a fast ball to aim it". Kept, so All New stays exactly the old rules; Classic keeps the speed level, as the original does. |
+
+## Fixed while finishing the port (2026-12-01)
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-054 | HIGH | **The window ran off smaller screens.** A fixed 1280x960 window does not fit a 900 px laptop display. The window now opens at the largest quarter-step multiple of 640x480 that fits the screen, and is only resized when that differs from its current size. Verified on a virtual display with a window manager (1120x840 on 1280x960). Without any window manager, Godot does not follow its own resize; every desktop has one. |
+| D-055 | HIGH | **The cursor could leave the window mid-rally**, stranding the paddle at the edge. It is now hidden and confined during play and released in menus, pause and game over; losing focus pauses. |
+| D-056 | MEDIUM | **Two new screens were 0 x 0.** Anchored under the menu's CanvasLayer, the board editor and the title effects got no size: the editor drew no background and could never receive a click, and the copper bars and scroller did not draw. Caught by rendering, not by the suite, which called the editor's functions directly. Both are sized explicitly, and the suite now checks. |
+| D-057 | LOW | **The title menu had an empty gap** with a stray "(No save file)" label when no campaign was saved. A greyed Continue button stands there instead. |
+
