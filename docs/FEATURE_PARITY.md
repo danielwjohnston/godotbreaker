@@ -3,10 +3,13 @@
 Purpose: enumerate the original's **feature surface** so gaps are visible rather
 than merely unnoticed — including dimensions we had never specified.
 
-Evidence is behavioural only: the shipped file manifest (filenames and sizes are
-facts), the author's README (documentation), and the in-game bonus table. No
-decompiled source, artwork, audio or board layouts are used. See
-`docs/DXBALL_REFERENCE.md` for per-claim confidence.
+Evidence: the shipped file manifest (filenames and sizes are facts), the
+author's README (documentation), the in-game bonus table and, since 2026-10-16,
+the decompiled reconstruction of the original — **for behaviour and numbers
+only** (owner's decision; `docs/DXBALL_REFERENCE.md` Addendum 3). No code,
+artwork, audio or board layouts are used. The original's rules are the
+**Classic** rule set; this project's additions are toggleable addons
+(`docs/RULESETS.md`).
 
 Priority follows the success hierarchy (§2): game feel and correctness outrank
 content volume, which outranks presentation polish.
@@ -31,10 +34,15 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 | A10 | Shooting paddle: click fires | README verbatim | yes | **DONE** |
 | A11 | Brick types incl. indestructible | bonus table implies | 4 types | **DONE** |
 | A12 | Explosive chain reactions | bonus table | deterministic | **DONE** |
-| A13 | 5 discrete paddle hit zones | UNCERTAIN | continuous mapping | **N/A** — pending evidence |
-| A14 | Capsule drop inherits ball trajectory | UNCERTAIN | falls straight | **MISSING** |
-| A15 | Score scales with ball speed | UNCERTAIN | flat per brick | **MISSING** |
-| A16 | +100 for catching any capsule | UNCERTAIN | none | **MISSING** |
+| A13 | Discrete paddle hit zones | DECOMPILED: **8** zones | 8 zones (Classic); continuous is an addon | **DONE** |
+| A14 | Capsule drop inherits ball trajectory | DECOMPILED | ball dx, half dy, gravity (Classic); straight fall is an addon | **DONE** |
+| A15 | Score scales with ball speed | DECOMPILED: 2 × level per hit | yes, both rule sets | **DONE** |
+| A16 | +100 for catching any capsule | DECOMPILED | yes | **DONE** |
+| A17 | Original power-up semantics (no timers, stepwise paddle, Split doubles, Zap softens, …) | DECOMPILED | Classic; remix is an addon | **DONE** |
+| A18 | Original drop table and one-capsule-at-a-time | DECOMPILED | Classic; smart drops is an addon | **DONE** |
+| A19 | Last-brick lightning fuse; 300-strike zap | DECOMPILED | Classic; 18 s lightning is an addon | **DONE** |
+| A20 | Campaign ends after the last board | DECOMPILED | yes (D-040) | **DONE** |
+| A21 | Invisible bricks; bricks that harden when hit | DECOMPILED | none | **MISSING** |
 
 ## B. Content volume — the largest gap
 
@@ -125,7 +133,7 @@ Status: **DONE** · **PARTIAL** · **MISSING** · **N/A** (deliberately not matc
 5. E2 music, E1 remaining effects, E7 volume control
 6. C1/C3/C5 intro, high-score and bonus-table screens
 7. F1 saucer entity
-8. A14–A16 capsule trajectory and the scoring rules (needs observation first)
+8. ~~A14–A16 capsule trajectory and the scoring rules~~ — done with the Classic rule set; A21 brick types remain
 
 **P3 — presentation identity**
 9. F5–F7 sprite work, bitmap fonts, brick themes

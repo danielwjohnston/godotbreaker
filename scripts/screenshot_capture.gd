@@ -16,6 +16,16 @@ func _ready():
 	await get_tree().physics_frame
 
 	await _shoot("01_title_menu")
+	game.main_menu.open_options()
+	await _shoot("01b_rules_screen")
+	game.main_menu.close_options()
+	game.main_menu.open_guide()
+	await _shoot("01c_powerup_guide")
+	game.main_menu.close_guide()
+	game.main_menu.open_editor()
+	game.main_menu.editor.select_board(33)
+	await _shoot("01d_board_editor")
+	game.main_menu.editor.close()
 
 	# Dismiss the title menu into play.
 	game._on_menu_arcade()

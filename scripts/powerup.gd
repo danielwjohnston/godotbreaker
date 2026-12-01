@@ -21,6 +21,11 @@ enum Type {
 const CAPSULE_SIZE := Vector2(30, 17)
 const FALL_SPEED := 130.0
 const PlayfieldCfg = preload("res://scripts/playfield.gd")
+const Rules = preload("res://scripts/rules.gd")
+## Classic capsules gain 1 px/frame of fall speed every 21 frames at 60 fps.
+const CLASSIC_GRAVITY := 60.0 * 60.0 / 21.0
+## The original's catch box is the paddle minus 5 px at each end.
+const CLASSIC_CATCH_INSET := 5.0
 ## Just past the floor, wherever the floor is.
 const DESPAWN_Y := PlayfieldCfg.SIZE.y + 20.0
 
@@ -60,6 +65,8 @@ const KIND_COLORS := { Kind.GOOD: GOOD, Kind.BAD: BAD, Kind.MIXED: MIXED }
 
 var powerup_type: int = Type.EXPAND_PADDLE
 var is_falling: bool = true
+## Classic flight. Set by launch(); straight-falling capsules ignore it.
+var velocity: Vector2 = Vector2(0.0, FALL_SPEED)
 
 var _visual: ColorRect
 var _icon
@@ -128,6 +135,9 @@ func setup(type: int):
 	is_falling = true
 	_refresh_visual()
 
+func launch(v: Vector2) -> void:
+	velocity = v
+
 func _refresh_visual():
 	if _visual:
 		_visual.color = color_for(powerup_type)
@@ -137,14 +147,47 @@ func _refresh_visual():
 func _physics_process(delta: float):
 	if not is_falling:
 		return
-	position.y += FALL_SPEED * delta
+	if Rules.on("straight_capsules"):
+		position.y += FALL_SPEED * delta
+	else:
+		# Classic: carried off the brick by whatever broke it, then gravity.
+		# Bounces off the side walls and the ceiling like the ball does.
+		velocity.y += CLASSIC_GRAVITY * delta
+		position += velocity * delta
+		var half := CAPSULE_SIZE / 2.0
+		if position.x < half.x:
+			position.x = half.x
+			velocity.x = absf(velocity.x)
+		elif position.x > PlayfieldCfg.SIZE.x - half.x:
+			position.x = PlayfieldCfg.SIZE.x - half.x
+			velocity.x = -absf(velocity.x)
+		if position.y < half.y:
+			position.y = half.y
+			velocity.y = absf(velocity.y)
 	if position.y > DESPAWN_Y:
 		queue_free()
+		return
+	# Classic catch: checked every frame while touching, because a capsule that
+	# first grazes a paddle end may slide onto it.
+	if not Rules.on("straight_capsules"):
+		for body in get_overlapping_bodies():
+			if body.is_in_group("paddle") and _within_catch(body):
+				_collect()
+				return
+
+func _within_catch(paddle) -> bool:
+	var reach: float = paddle.paddle_width / 2.0 - CLASSIC_CATCH_INSET + CAPSULE_SIZE.x / 2.0
+	return absf(position.x - paddle.position.x) <= reach
+
+func _collect():
+	is_falling = false
+	collected.emit(powerup_type)
+	queue_free()
 
 func _on_body_entered(body):
 	if not is_falling:
 		return
-	if body.is_in_group("paddle"):
-		is_falling = false
-		collected.emit(powerup_type)
-		queue_free()
+	# The straight-falling (remixed) capsule is caught on any paddle contact;
+	# the classic one waits for _physics_process's inset check.
+	if body.is_in_group("paddle") and Rules.on("straight_capsules"):
+		_collect()

@@ -100,8 +100,11 @@ jobs:
             unzip -p "${{ matrix.out_file }}" "$PCK_PATH" | grep -qa "boards/campaign.txt"
           else
             PCK_PATH="$(find "${{ matrix.out_dir }}" -maxdepth 1 -name '*.pck' | head -n 1)"
-            test -n "$PCK_PATH"
-            grep -qa "boards/campaign.txt" "$PCK_PATH"
+            if [ -n "$PCK_PATH" ]; then
+              grep -qa "boards/campaign.txt" "$PCK_PATH"
+            else
+              grep -qa "boards/campaign.txt" "${{ matrix.out_file }}"
+            fi
           fi
           echo "Verified boards/campaign.txt is packed in ${{ matrix.name }} export."
 

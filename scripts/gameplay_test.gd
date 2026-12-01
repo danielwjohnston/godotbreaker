@@ -15,11 +15,15 @@ extends Node
 ## exits non-zero on any failure.
 
 const GameScene = preload("res://scenes/game.tscn")
+const Rules = preload("res://scripts/rules.gd")
+const BoardGen = preload("res://scripts/board_generator.gd")
+const PU = preload("res://scripts/powerup.gd")
 
 ## D-047: the suite used to read AND destroy the player's real saved data under
 ## user://, which made it both non-hermetic (a prior play session changed the
 ## result) and destructive. Saves are stashed before the run and restored after.
-const USER_SAVES := ["user://dx_ball_scores.json", "user://dx_ball_campaign.save"]
+const USER_SAVES := ["user://dx_ball_scores.json", "user://dx_ball_campaign.save",
+	"user://dx_ball_settings.cfg", "user://dx_ball_boards.txt"]
 var _stashed: Dictionary = {}
 
 var game: Node
@@ -65,6 +69,15 @@ func _ready():
 
 	print("\n=== DX-BALL GAMEPLAY VERIFICATION ===\n")
 
+	# With no settings file the game must play the original's rules.
+	_check("no saved settings means Classic rules",
+		Rules.preset == Rules.Preset.CLASSIC, Rules.preset_name())
+
+	# The sections below were written against this project's own rules, which
+	# are now the ALL NEW preset. Classic rules have their own sections after.
+	print("[rules: ALL NEW for the remixed-rules sections]")
+	Rules.apply_preset(Rules.Preset.ALL_NEW)
+
 	await _test_title_menu()
 	_test_scene_structure()
 	_test_visuals_render()
@@ -96,6 +109,24 @@ func _ready():
 	await _test_golden_paddle_angles()
 	await _test_frame_rate_independence()
 	await _test_high_scores()
+
+	# ---- Classic rules: the original DX-Ball 1.07, from the reconstruction.
+	await _test_rules_presets()
+	await _test_rules_screen()
+	await _test_music()
+	await _test_board_editor()
+	await _test_classic_ball()
+	await _test_classic_powerups()
+	await _test_classic_board_powerups()
+	await _test_classic_drops()
+	await _test_classic_scoring()
+	await _test_original_brick_types()
+	await _test_classic_finish_details()
+	await _test_classic_antistall()
+	await _test_falling_bricks_floor()
+	await _test_classic_rally()
+	await _test_combo_rally()
+	await _test_campaign_ends()
 
 	_report()
 
@@ -222,10 +253,10 @@ func _test_board_populated():
 
 # ------------------------------------------------------------- full board set
 
-func _unreachable_bricks(board: Dictionary) -> int:
-	"""Flood-fill from outside the grid; only indestructible cells block.
+func _unreachable_bricks(board: Dictionary, walls: String = "I", counted: String = "SMEVR") -> int:
+	"""Flood-fill from outside the grid; only `walls` cells block.
 
-	Returns the number of destructible bricks the ball could never reach.
+	Returns the number of `counted` bricks the ball could never reach.
 	"""
 	var rows: Array = board.get("rows", [])
 	var h: int = rows.size()
@@ -250,7 +281,7 @@ func _unreachable_bricks(board: Dictionary) -> int:
 				var line: String = rows[n.y - 1]
 				if n.x - 1 < line.length():
 					ch = line[n.x - 1]
-			if ch == "I":
+			if walls.contains(ch):
 				continue
 			seen[n] = true
 			queue.append(n)
@@ -260,7 +291,7 @@ func _unreachable_bricks(board: Dictionary) -> int:
 		var line: String = rows[y]
 		for x in range(mini(line.length(), w)):
 			var ch := line[x]
-			if ch == "S" or ch == "M" or ch == "E":
+			if counted.contains(ch):
 				if not seen.has(Vector2i(x + 1, y + 1)):
 					unreachable += 1
 	return unreachable
@@ -315,6 +346,28 @@ func _test_full_board_set():
 			sealed.append("%d(%d bricks)" % [level, unreachable])
 	_check("every destructible brick is reachable (no sealed boards)",
 		sealed.is_empty(), "sealed: %s" % str(sealed))
+
+	# A hardening brick is steel after its first hit, so it can wall bricks in
+	# mid-game. Assume the worst -- every one of them hardened -- and demand the
+	# rest stay reachable. (A hardened brick itself already counts as cleared.)
+	var walled: Array = []
+	var with_invisible := 0
+	var with_hardening := 0
+	for level in range(1, gen.board_count() + 1):
+		var board: Dictionary = gen.get_board_for_level(level)
+		var trapped: int = _unreachable_bricks(board, "IR", "SMEV")
+		if trapped > 0:
+			walled.append("%d(%d bricks)" % [level, trapped])
+		var text := "".join(board.get("rows", []))
+		if text.contains("V"):
+			with_invisible += 1
+		if text.contains("R"):
+			with_hardening += 1
+	_check("no brick is walled in even once every hardening brick is steel",
+		walled.is_empty(), "walled in: %s" % str(walled))
+	_check("the campaign uses the original's invisible and hardening bricks",
+		with_invisible >= 10 and with_hardening >= 10,
+		"%d boards with invisible, %d with hardening" % [with_invisible, with_hardening])
 
 	# Restore level 1 for the tests that follow.
 	for child in game.bricks_container.get_children():
@@ -1175,6 +1228,14 @@ func _test_grabbed_extra_ball():
 func _test_pierce_modes():
 	print("[pierce]  (FireBall / Thru Brick must clear a whole row)")
 	var BrickCls = load("res://scripts/brick.gd")
+	# Isolate from capsules. A capsule dropped by the FireBall pass could land
+	# on the paddle during the Thru pass; a Split catch then put extra,
+	# non-piercing balls into the test brick and the one-damage check failed
+	# (4 -> 1) depending only on the RNG.
+	var saved_drop: float = game.powerup_drop_chance
+	var saved_classic_drop: float = game.classic_drop_chance
+	game.powerup_drop_chance = 0.0
+	game.classic_drop_chance = 0.0
 	game.powerup_manager.clear_all()
 	for b in _live_bricks():
 		b.queue_free()
@@ -1258,6 +1319,8 @@ func _test_pierce_modes():
 	game.ball.is_active = false
 	game.bricks_remaining = game.board_generator.create_board(1, game.bricks_container, game)
 	game.is_board_complete_flag = false
+	game.powerup_drop_chance = saved_drop
+	game.classic_drop_chance = saved_classic_drop
 	await get_tree().physics_frame
 
 # ------------------------------------------------------- explosions & levels
@@ -1535,6 +1598,938 @@ func _test_high_scores():
 	hs.clear_table()
 	game.game_over_screen.is_entering_name = false
 	game.game_over_screen.visible = false
+
+
+# ============================================================ CLASSIC RULES
+# Every expectation below is a number from the decompiled original
+# (docs/DXBALL_REFERENCE.md, Addendum 3; docs/RULESETS.md).
+
+func _classic_reset(cells: Dictionary = {}) -> void:
+	"""Classic rules on a hand-built board: {Vector2i(col,row): board letter}."""
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+	game.powerup_manager.clear_all()
+	game._clear_falling_powerups()
+	for b in _live_bricks():
+		b.free()
+	game.bricks_remaining = 0
+	for cell in cells:
+		BoardGen.spawn_brick(cell, cells[cell], game.bricks_container, game)
+		if cells[cell] != "I":
+			game.bricks_remaining += 1
+	game.is_board_complete_flag = false
+	game.is_game_over = false
+	game.lives = 9
+	game.score = 0
+	game.classic_drop_chance = 0.0
+	game._last_brick_timer = -1.0
+	game.paddle.paddle_width = game.paddle.base_width()
+	game.paddle.target_x = 320.0
+	game.reset_ball()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+
+func _brick_at(cell: Vector2i):
+	for b in _live_bricks():
+		if BoardGen.cell_of(b.position) == cell:
+			return b
+	return null
+
+func _fly(b, pos: Vector2, vel: Vector2) -> void:
+	b.is_parked = false
+	b.is_active = true
+	b.position = pos
+	b.velocity = vel
+
+func _test_rules_presets():
+	print("[rules: presets]  (Classic, Combo, All New, Custom)")
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+	var any_on := false
+	for k in Rules.addon_keys():
+		any_on = any_on or Rules.on(k)
+	_check("Classic switches every addon off", not any_on)
+	Rules.apply_preset(Rules.Preset.ALL_NEW)
+	var all_on := true
+	for k in Rules.addon_keys():
+		all_on = all_on and Rules.on(k)
+	_check("All New switches every addon on", all_on)
+	Rules.apply_preset(Rules.Preset.COMBO)
+	var combo_on: Array = []
+	for k in Rules.addon_keys():
+		if Rules.on(k):
+			combo_on.append(k)
+	combo_on.sort()
+	var expected: Array = Rules.COMBO_ADDONS.duplicate()
+	expected.sort()
+	_check("Combo is the original plus english, smart drops, quick anti-stall",
+		combo_on == expected, str(combo_on))
+	Rules.set_addon("modern_scoring", true)
+	_check("flipping one addon makes the mix Custom", Rules.preset == Rules.Preset.CUSTOM,
+		Rules.preset_name())
+	Rules.set_addon("modern_scoring", false)
+	_check("flipping it back is recognised as Combo again", Rules.preset == Rules.Preset.COMBO,
+		Rules.preset_name())
+
+	# Persistence round trip, through the real settings path (stashed by the harness).
+	Rules.set_addon("straight_capsules", true)
+	var saved := Rules.snapshot()
+	_check("settings save", Rules.save_settings())
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+	Rules.load_settings()
+	_check("settings load back exactly", Rules.snapshot() == saved and Rules.preset == Rules.Preset.CUSTOM,
+		str(Rules.snapshot()))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Rules.SETTINGS_PATH))
+	Rules.load_settings()
+	_check("with the file gone the game plays Classic", Rules.preset == Rules.Preset.CLASSIC)
+
+func _test_rules_screen():
+	print("[rules: options screen]")
+	var menu = game.main_menu
+	_check("title menu has a rules screen", menu.options_panel != null)
+	menu.open_options()
+	_check("rules screen opens", menu.options_panel.visible)
+	_check("every addon has a toggle", menu.addon_boxes.size() == Rules.ADDONS.size(),
+		"%d toggles for %d addons" % [menu.addon_boxes.size(), Rules.ADDONS.size()])
+	menu._on_preset_pressed(Rules.Preset.COMBO)
+	_check("choosing Combo applies it", Rules.preset == Rules.Preset.COMBO)
+	_check("toggles follow the preset",
+		menu.addon_boxes["english_spin"].button_pressed \
+			and not menu.addon_boxes["smooth_angles"].button_pressed)
+	_check("the choice is saved", FileAccess.file_exists(Rules.SETTINGS_PATH))
+	# A real toggle, through the CheckBox's own signal.
+	menu.addon_boxes["modern_scoring"].button_pressed = true
+	_check("ticking an addon applies it", Rules.on("modern_scoring"))
+	_check("the screen then reports Custom", menu._rules_label.text.ends_with("Custom"),
+		menu._rules_label.text)
+	_check("no preset button stays lit for a Custom mix",
+		not menu.preset_buttons[Rules.Preset.COMBO].button_pressed)
+	menu.close_options()
+	_check("rules screen closes", not menu.options_panel.visible)
+	menu.visible = false
+
+	# A new game must re-read the rules: the paddle is built before settings load.
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+	game._on_menu_arcade()
+	var classic_w: float = game.paddle.paddle_width
+	Rules.apply_preset(Rules.Preset.ALL_NEW)
+	game._on_menu_arcade()
+	var modern_w: float = game.paddle.paddle_width
+	_check("a new game starts at the rule set's paddle width (Classic 73, All New 60)",
+		is_equal_approx(classic_w, 73.0) and is_equal_approx(modern_w, 60.0),
+		"classic %.0f, all new %.0f" % [classic_w, modern_w])
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+
+func _press(keycode: int):
+	var key := InputEventKey.new()
+	key.keycode = keycode
+	key.pressed = true
+	Input.parse_input_event(key)
+
+func _test_music():
+	print("[music]  (our own tunes; F5 next tune, F6 music off/on, as in the original)")
+	var am = game.audio_manager
+	_check("three tunes are loaded, each looping", am._music_streams.size() == 3 \
+		and am._music_streams.all(func(t): return t.loop),
+		"%d tunes" % am._music_streams.size())
+	game._open_menu()
+	await get_tree().process_frame
+	_check("no music behind the title menu", not am.music_player.playing)
+	game._close_menu()
+	await get_tree().process_frame
+	_check("music plays once a game is under way",
+		am.music_player.playing and am.music_player.stream == am._music_streams[am.music_track])
+
+	var before: int = am.music_track
+	_press(KEY_F5)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F5 moves to the next tune",
+		am.music_track == (before + 1) % 3 and am.music_player.playing \
+			and am.music_player.stream == am._music_streams[am.music_track],
+		"tune %d -> %d" % [before, am.music_track])
+
+	_press(KEY_F6)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F6 switches the music off", not am.music_player.playing and not am.music_enabled)
+	var cfg := ConfigFile.new()
+	cfg.load(am.SETTINGS_PATH)
+	_check("and the choice is saved", cfg.get_value("audio", "music", true) == false)
+	Rules.save_settings()
+	cfg = ConfigFile.new()
+	cfg.load(am.SETTINGS_PATH)
+	_check("saving the rules keeps it", cfg.get_value("audio", "music", true) == false \
+		and cfg.has_section_key("addons", "english_spin"))
+
+	_press(KEY_F6)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("F6 again brings it back", am.music_player.playing and am.music_enabled)
+	get_tree().paused = true
+	await get_tree().process_frame
+	_check("pausing holds the music", am.music_player.stream_paused)
+	get_tree().paused = false
+	await get_tree().process_frame
+	_check("unpausing lets it go on", not am.music_player.stream_paused)
+
+func _test_board_editor():
+	print("[board editor]  (the original shipped one; Ctrl-F1 at the title)")
+	var menu = game.main_menu
+	var gen = game.board_generator
+	game._open_menu()
+	await get_tree().process_frame
+	var ctrl_f1 := InputEventKey.new()
+	ctrl_f1.keycode = KEY_F1
+	ctrl_f1.ctrl_pressed = true
+	ctrl_f1.pressed = true
+	Input.parse_input_event(ctrl_f1)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var ed = menu.editor
+	_check("Ctrl-F1 at the title opens the board editor", menu.editor_open())
+	_check("it edits every board in the campaign", ed.boards.size() == gen.board_count(),
+		"%d of %d" % [ed.boards.size(), gen.board_count()])
+	# A zero-size Control draws nothing behind it and receives no clicks.
+	_check("the editor covers the whole screen, so it can be clicked",
+		ed.size == Vector2(640, 480) and menu.get_child(1).size == Vector2(640, 480),
+		"editor %s, title effects %s" % [ed.size, menu.get_child(1).size])
+
+	_press(KEY_3)
+	await get_tree().process_frame
+	_check("number keys pick the brick (3 = explosive)", ed.PALETTE[ed.brush][0] == "E")
+	ed.select_board(0)
+	var target := Vector2i(0, 12)
+	_check("the editor paints on the real grid",
+		ed.cell_at(BoardGen.cell_center(target)) == target)
+	ed.paint(target, "E")
+	_check("painting changes the board and marks it unsaved",
+		ed.letter_at(target) == "E" and ed.dirty)
+
+	# Steel all round a brick: the editor must warn that it cannot be reached.
+	var walled := Vector2i(10, 11)
+	ed.paint(walled, "S")
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		ed.paint(walled + d, "I")
+	_check("it warns when a brick is walled in", ed.walled_in() >= 1 \
+		and ed._status.text.contains("never be reached"), ed._status.text)
+	for d in [Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(0, 1)]:
+		ed.paint(walled + d, ".")
+	ed.paint(walled, ".")
+
+	var saved: bool = ed.save()
+	_check("saving writes the player's board set and plays from it",
+		saved and FileAccess.file_exists(gen.USER_BOARD_PATH) and gen.using_custom)
+	var reloaded = load("res://scripts/board_generator.gd").new()
+	add_child(reloaded)
+	await get_tree().process_frame
+	var row: String = reloaded.get_board_for_level(1)["rows"][12]
+	_check("the edit survives a reload", reloaded.using_custom and row.length() > 0 \
+		and row[0] == "E", "row 13 = '%s'" % row)
+	reloaded.queue_free()
+
+	ed.play_current()
+	await get_tree().process_frame
+	await get_tree().physics_frame
+	_check("Play starts that board", not game.awaiting_menu and game.current_level == 1 \
+		and _brick_at(target) != null and _brick_at(target).brick_type == "explosive")
+
+	game._open_menu()
+	menu.open_editor()
+	ed.reset_to_originals()
+	_check("Originals asks twice before discarding edits", gen.using_custom)
+	ed.reset_to_originals()
+	_check("and then restores the shipped boards",
+		not gen.using_custom and not FileAccess.file_exists(gen.USER_BOARD_PATH) \
+			and ed.letter_at(target) != "E")
+	ed.close()
+	game._on_menu_arcade()
+	await get_tree().physics_frame
+
+func _test_classic_ball():
+	print("[classic: ball]  (8 fixed angles, integer speed levels, 60 fps whole pixels)")
+	# Golden vectors: these three are the original's own recorded velocities.
+	_check("75 deg at level 5 is (1,-4) px/frame", Ball.classic_velocity(75.0, 5) == Vector2(60, -240),
+		str(Ball.classic_velocity(75.0, 5)))
+	_check("105 deg at level 5 is (-1,-4) px/frame", Ball.classic_velocity(105.0, 5) == Vector2(-60, -240),
+		str(Ball.classic_velocity(105.0, 5)))
+	_check("135 deg at level 5 is (-4,-3) px/frame", Ball.classic_velocity(135.0, 5) == Vector2(-240, -180),
+		str(Ball.classic_velocity(135.0, 5)))
+	_check("45 deg at level 9 is (7,-6) px/frame", Ball.classic_velocity(45.0, 9) == Vector2(420, -360),
+		str(Ball.classic_velocity(45.0, 9)))
+
+	await _classic_reset()
+	var b = game.ball
+	_check("a fresh ball rests just right of centre", is_equal_approx(b.park_offset_x, Ball.RADIUS),
+		"offset %.1f" % b.park_offset_x)
+	game.launch_ball()
+	# Assert the angle as well as the vector: at level 5 several angles
+	# truncate to the same (1,-4), so the vector alone let a wrong zone pass.
+	_check("every classic serve leaves at 75 degrees, up and right",
+		b.classic_angle == 75.0 and b.velocity == Vector2(60, -240),
+		"%.0f deg %s" % [b.classic_angle, b.velocity])
+
+	# Each of the 8 zones, mid-zone, on a 60 px paddle centred at 320.
+	var zones := [[0.03, 150.0], [0.12, 135.0], [0.3, 120.0], [0.45, 105.0],
+		[0.55, 75.0], [0.7, 60.0], [0.86, 45.0], [0.97, 30.0]]
+	var wrong: Array = []
+	for z in zones:
+		b.reset_position(320.0)
+		b.position.x = 290.0 + z[0] * 60.0
+		b.launch(320.0, 900.0, 0.0, 60.0)   # a fast-moving paddle: no english in Classic
+		if b.classic_angle != z[1] or b.velocity != Ball.classic_velocity(z[1], 5):
+			wrong.append("%.2f->%.0f %s" % [z[0], b.classic_angle, b.velocity])
+	_check("the paddle has 8 fixed return angles, unaffected by paddle motion",
+		wrong.is_empty(), str(wrong))
+
+	# Ramp: a paddle touch raises the level once the ball has struck walls or
+	# bricks more than 40 times since the last raise.
+	b.classic_level = 5
+	b.bounce_count = 40
+	_fly(b, Vector2(game.paddle.position.x + 3.0, game.paddle.position.y - 30.0), Vector2(0, 240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y < 0.0:
+			break
+	_check("40 strikes is not yet enough to speed up", b.classic_level == 5,
+		"level %d" % b.classic_level)
+	b.bounce_count = 41
+	_fly(b, Vector2(game.paddle.position.x + 3.0, game.paddle.position.y - 30.0), Vector2(0, 240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y < 0.0:
+			break
+	_check("the 41st strike speeds the ball up one level at the paddle",
+		b.classic_level == 6 and b.bounce_count == 0 \
+			and b.velocity == Ball.classic_velocity(b.classic_angle, 6),
+		"level %d, count %d, v=%s" % [b.classic_level, b.bounce_count, b.velocity])
+	b.classic_level = 9
+	b.bounce_count = 99
+	_fly(b, Vector2(game.paddle.position.x + 3.0, game.paddle.position.y - 30.0), Vector2(0, 240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y < 0.0:
+			break
+	_check("level 9 is the top speed", b.classic_level == 9, "level %d" % b.classic_level)
+
+	# Bounces only flip signs: the whole-pixel components survive exactly.
+	b.classic_level = 5
+	_fly(b, Vector2(600.0, 200.0), Vector2(240, -180))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.x < 0.0:
+			break
+	_check("a wall bounce keeps the exact speed", b.velocity == Vector2(-240, -180), str(b.velocity))
+
+	await _classic_reset({Vector2i(6, 6): "I", Vector2i(0, 0): "S"})
+	b = game.ball
+	var brick_pos: Vector2 = BoardGen.cell_center(Vector2i(6, 6))
+	_fly(b, Vector2(brick_pos.x, brick_pos.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y > 0.0:
+			break
+	_check("a brick bounce keeps the exact speed", b.velocity == Vector2(60, 240), str(b.velocity))
+
+	# Grab keeps the speed level through the release.
+	await _classic_reset()
+	b = game.ball
+	game.powerup_manager.activate_powerup(PU.Type.GRAB_PADDLE)
+	b.classic_level = 8
+	_fly(b, Vector2(game.paddle.position.x + 10.0, game.paddle.position.y - 30.0), Vector2(0, 240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.is_parked:
+			break
+	_check("classic grab catches the ball", b.is_parked)
+	game.launch_ball()
+	_check("a grabbed ball keeps its speed level when released",
+		b.classic_level == 8 and b.velocity == Ball.classic_velocity(b.classic_angle, 8),
+		"level %d, v=%s" % [b.classic_level, b.velocity])
+
+func _test_classic_powerups():
+	print("[classic: power-ups]  (no timers, stepwise paddle, Split doubles every ball)")
+	await _classic_reset({Vector2i(0, 0): "S"})
+	var pm = game.powerup_manager
+	var T = PU.Type
+
+	pm.activate_powerup(T.GRAB_PADDLE)
+	_check("classic effects have no timer", is_inf(pm.effect_timers.get(T.GRAB_PADDLE, 0.0)))
+	pm._physics_process(10000.0)
+	_check("a classic effect is still on after any amount of time",
+		pm.is_active(T.GRAB_PADDLE) and game.ball.grab_enabled)
+	pm.clear_all()
+
+	var widths: Array = []
+	for t in [T.EXPAND_PADDLE, T.EXPAND_PADDLE, T.EXPAND_PADDLE, T.EXPAND_PADDLE,
+			T.SHRINK_PADDLE, T.SHRINK_PADDLE, T.SHRINK_PADDLE, T.SHRINK_PADDLE,
+			T.EXPAND_PADDLE, T.SUPER_SHRINK]:
+		pm.activate_powerup(t)
+		widths.append(int(game.paddle.paddle_width))
+	_check("paddle steps by one 73 px base width, max four, shrink halves at base",
+		widths == [146, 219, 292, 292, 219, 146, 73, 36, 73, 36], str(widths))
+	pm.clear_all()
+	_check("clearing effects restores the classic base width",
+		is_equal_approx(game.paddle.paddle_width, 73.0), "%.0f" % game.paddle.paddle_width)
+
+	await _classic_reset({Vector2i(0, 0): "S"})
+	var b = game.ball
+	_fly(b, Vector2(320, 300), Ball.classic_velocity(75.0, 5))
+	b.classic_angle = 75.0
+	pm.activate_powerup(T.SLOW_BALL)
+	_check("Slow sets level 4 and keeps the heading", b.classic_level == 4 \
+		and b.velocity == Ball.classic_velocity(75.0, 4), "level %d v=%s" % [b.classic_level, b.velocity])
+	pm.activate_powerup(T.FAST_BALL)
+	_check("Fast adds two levels", b.classic_level == 6 and b.velocity == Ball.classic_velocity(75.0, 6),
+		"level %d v=%s" % [b.classic_level, b.velocity])
+	pm.activate_powerup(T.FAST_BALL)
+	pm.activate_powerup(T.FAST_BALL)
+	_check("Fast stops at level 9", b.classic_level == 9, "level %d" % b.classic_level)
+
+	pm.activate_powerup(T.SPLIT_BALL)
+	var balls: Array = pm.all_balls()
+	_check("Split gives every ball a twin", balls.size() == 2, "%d balls" % balls.size())
+	if balls.size() == 2:
+		_check("the twin flies the mirror direction",
+			balls[1].velocity == Vector2(-balls[0].velocity.x, balls[0].velocity.y),
+			"%s vs %s" % [balls[0].velocity, balls[1].velocity])
+	pm.activate_powerup(T.SPLIT_BALL)
+	_check("Split again doubles again", pm.all_balls().size() == 4, "%d balls" % pm.all_balls().size())
+	pm.clear_all()
+	await get_tree().physics_frame
+
+	pm.activate_powerup(T.SHOOTING_PADDLE)
+	pm.activate_powerup(T.GRAB_PADDLE)
+	pm.activate_powerup(T.THRU_BRICK)
+	var lives0: int = game.lives
+	pm.activate_powerup(T.EXTRA_LIFE)
+	_check("Extra Life adds a life", game.lives == lives0 + 1)
+	_check("Extra Life also disarms Guns, Grab and Thru (original quirk)",
+		not game.paddle.guns_active and not game.ball.grab_enabled \
+			and not game.ball.classic_thru and not game.paddle.bullets_pierce)
+	game.lives = game.MAX_LIVES
+	pm.activate_powerup(T.EXTRA_LIFE)
+	_check("lives stop at 20", game.lives == 20, "%d" % game.lives)
+
+	# Guns: one volley per click, never more than 6 bullets up.
+	pm.activate_powerup(T.SHOOTING_PADDLE)
+	for i in range(5):
+		game.paddle.try_fire()
+	_check("no more than 6 bullets in the air", game.paddle.bullets_in_air() == 6,
+		"%d bullets" % game.paddle.bullets_in_air())
+	game._clear_falling_powerups()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("clearing removes bullets fired the same frame (deferred adds)",
+		_count_group("bullet") == 0 and game.paddle.bullets_in_air() == 0,
+		"%d bullets survived" % _count_group("bullet"))
+	game.reset_ball()
+	await get_tree().physics_frame
+	_click_left(game.paddle.position.x)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("a classic click serves AND fires", game.ball.is_active and _count_group("bullet") == 2,
+		"active=%s bullets=%d" % [game.ball.is_active, _count_group("bullet")])
+	pm.clear_all()
+	game._clear_falling_powerups()
+
+func _test_classic_board_powerups():
+	print("[classic: board power-ups]  (Zap softens, Multiply spreads, blasts take everything)")
+	var T = PU.Type
+	var pm = game.powerup_manager
+	await _classic_reset({Vector2i(1, 1): "I", Vector2i(2, 1): "M", Vector2i(3, 1): "S"})
+	pm.activate_powerup(T.ZAP_BRICKS)
+	var solid = _brick_at(Vector2i(1, 1))
+	var multi = _brick_at(Vector2i(2, 1))
+	_check("Zap turns indestructible bricks breakable", solid != null and solid.brick_type == "standard")
+	_check("Zap takes multi-hit bricks to their last hit", multi != null and multi.health == 1)
+	_check("softened bricks now count toward the clear", game.bricks_remaining == 3,
+		"%d remaining" % game.bricks_remaining)
+
+	await _classic_reset({Vector2i(5, 5): "E", Vector2i(0, 0): "S"})
+	pm.activate_powerup(T.MULTIPLY_EXPLODING)
+	var grown := 0
+	for c in [Vector2i(4, 5), Vector2i(6, 5), Vector2i(5, 4), Vector2i(5, 6)]:
+		var n = _brick_at(c)
+		if n != null and n.brick_type == "explosive":
+			grown += 1
+	_check("Multiply turns all four neighbours explosive, empty cells included", grown == 4,
+		"%d of 4" % grown)
+	_check("new charges count toward the clear", game.bricks_remaining == 6,
+		"%d remaining" % game.bricks_remaining)
+
+	var ring := {Vector2i(5, 5): "E", Vector2i(5, 4): "I", Vector2i(0, 0): "S"}
+	for c in [Vector2i(4, 4), Vector2i(6, 4), Vector2i(4, 5), Vector2i(6, 5),
+			Vector2i(4, 6), Vector2i(5, 6), Vector2i(6, 6)]:
+		ring[c] = "S"
+	await _classic_reset(ring)
+	game.set_off_exploding()   # directly: catching it would add the +100 catch bonus
+	for i in range(12):        # classic blasts land a few frames apart
+		await get_tree().physics_frame
+	_check("a blast takes all eight neighbours, indestructible included",
+		_live_bricks().size() == 1 and _brick_at(Vector2i(0, 0)) != null,
+		"%d bricks left" % _live_bricks().size())
+	_check("set-off scores 4 for the hit, 4 per blast", game.score == 40, "score %d" % game.score)
+
+	await _classic_reset({Vector2i(6, 6): "I", Vector2i(0, 0): "S"})
+	pm.activate_powerup(T.FIREBALL)
+	var b = game.ball
+	var at: Vector2 = BoardGen.cell_center(Vector2i(6, 6))
+	_fly(b, Vector2(at.x, at.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y > 0.0:
+			break
+	_check("Fireball blows up even an indestructible brick", _brick_at(Vector2i(6, 6)) == null)
+	_check("Fireball still bounces", b.velocity.y > 0.0, str(b.velocity))
+	_check("the count survives the ignite-then-blast", game.bricks_remaining == 1,
+		"%d remaining" % game.bricks_remaining)
+
+	await _classic_reset({Vector2i(6, 6): "I", Vector2i(0, 0): "S"})
+	pm.activate_powerup(T.THRU_BRICK)
+	b = game.ball
+	_fly(b, Vector2(at.x, at.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.position.y < at.y - 20.0:
+			break
+	_check("Thru goes through an indestructible brick and destroys it",
+		_brick_at(Vector2i(6, 6)) == null and b.velocity == Vector2(60, -240), str(b.velocity))
+
+	await _classic_reset({Vector2i(0, 0): "S", Vector2i(0, 1): "S", Vector2i(3, 5): "S"})
+	pm.activate_powerup(T.FALLING_BRICKS)
+	var y0: float = _brick_at(Vector2i(3, 5)).position.y
+	game._on_paddle_hit(320.0)
+	var moved = _brick_at(Vector2i(3, 6))
+	_check("Falling Bricks drops the field one row per paddle touch",
+		moved != null and is_equal_approx(moved.position.y, y0 + BoardGen.BRICK_H))
+	for i in range(30):
+		game._on_paddle_hit(320.0)
+	var deepest := 0
+	var lowest_y := 0.0
+	for br in _live_bricks():
+		deepest = maxi(deepest, BoardGen.cell_of(br.position).y)
+		lowest_y = maxf(lowest_y, br.position.y)
+	_check("the grid floor stops Falling Bricks (D-041)",
+		deepest == BoardGen.GRID_ROWS - 1 and lowest_y < game.paddle.position.y - 60.0,
+		"deepest row %d at y=%.0f, paddle at %.0f" % [deepest, lowest_y, game.paddle.position.y])
+	_check("a stack lands as a stack", _brick_at(Vector2i(0, BoardGen.GRID_ROWS - 2)) != null)
+	pm.activate_powerup(T.ZAP_BRICKS)
+	_check("Zap also stops Falling Bricks", not game.falling_bricks_active)
+	pm.clear_all()
+
+func _test_classic_drops():
+	print("[classic: capsules]  (1 in 5, one at a time, the original's odds and flight)")
+	var T = PU.Type
+	await _classic_reset({Vector2i(0, 0): "S"})
+	var counts := {}
+	var n := 19000
+	for i in range(n):
+		var k: int = game.classic_drop_kind()
+		counts[k] = counts.get(k, 0) + 1
+	_check("every one of the 18 capsules can drop", counts.size() == 18, "%d kinds" % counts.size())
+	var expand: int = counts.get(T.EXPAND_PADDLE, 0)
+	var kill: int = counts.get(T.KILL_PADDLE, 0)
+	var life: int = counts.get(T.EXTRA_LIFE, 0)
+	var warp: int = counts.get(T.LEVEL_WARP, 0)
+	var slow: int = counts.get(T.SLOW_BALL, 0)
+	_check("Expand has two slots of 19", absf(expand - 2000.0) < 300.0, "%d of %d" % [expand, n])
+	_check("Kill Paddle is the commonest (2.6 in 19)", absf(kill - 2600.0) < 330.0 and kill > expand,
+		"%d of %d" % [kill, n])
+	_check("Extra Life and Level Warp are about 1 in 95", life > 120 and life < 300 and warp > 120 and warp < 300,
+		"life %d warp %d of %d" % [life, warp, n])
+	_check("an ordinary capsule is 1 in 19", absf(slow - 1000.0) < 200.0, "%d of %d" % [slow, n])
+
+	var row := {}
+	for c in range(8):
+		row[Vector2i(c, 3)] = "S"
+	await _classic_reset(row)
+	game.classic_drop_chance = 1.0
+	for c in range(4):
+		var br = _brick_at(Vector2i(c, 3))
+		br.last_hit_by = br.Hit.BALL
+		br.hit_level = 5
+		br.hit_velocity = Vector2(60, -240)
+		br.take_damage(1)
+	await get_tree().physics_frame
+	_check("only one capsule falls at a time", game.capsules_in_play() == 1,
+		"%d in play" % game.capsules_in_play())
+
+	var probe = _brick_at(Vector2i(6, 3))
+	probe.last_hit_by = probe.Hit.BALL
+	probe.hit_velocity = Vector2(60, -240)
+	_check("a capsule leaves a ball hit with the ball's dx and half its dy",
+		game.classic_capsule_velocity(probe) == Vector2(60, -120),
+		str(game.classic_capsule_velocity(probe)))
+	probe.last_hit_by = probe.Hit.EXPLOSION
+	var blast: Vector2 = game.classic_capsule_velocity(probe)
+	_check("a blast pops its capsule upward", blast.y == -120.0 and absf(blast.x) <= 120.0, str(blast))
+
+	var cap = PU.new()
+	cap.setup(T.SLOW_BALL)
+	cap.position = Vector2(200, 200)
+	cap.launch(Vector2(60, -120))
+	game.playfield.add_child(cap)
+	var top := 200.0
+	var x0 := 200.0
+	for i in range(80):
+		await get_tree().physics_frame
+		if not is_instance_valid(cap):
+			break
+		top = minf(top, cap.position.y)
+	_check("a classic capsule rises, then gravity brings it down",
+		top < 190.0 and is_instance_valid(cap) and cap.position.y > top + 20.0 and cap.position.x > x0 + 40.0,
+		"top %.0f" % top)
+	if is_instance_valid(cap):
+		cap.queue_free()
+
+	game._drop_powerup(Vector2(320, 150), T.SLOW_BALL, null)
+	var before: int = game.capsules_in_play()
+	game.lose_life()
+	_check("losing a life clears falling capsules", before >= 1 and game.capsules_in_play() == 0,
+		"%d -> %d" % [before, game.capsules_in_play()])
+	await _run_frames(50)
+
+func _test_classic_scoring():
+	print("[classic: scoring]  (2 x speed level per hit, 4 per bullet or blast, no clear bonus)")
+	await _classic_reset({Vector2i(1, 1): "S", Vector2i(2, 1): "S", Vector2i(3, 1): "M",
+		Vector2i(5, 5): "E", Vector2i(4, 5): "S", Vector2i(6, 5): "S", Vector2i(0, 9): "S"})
+	var H = load("res://scripts/brick.gd").Hit
+	var hit := func(cell: Vector2i, by: int, level: int):
+		var br = _brick_at(cell)
+		br.last_hit_by = by
+		br.hit_level = level
+		br.take_damage(1)
+
+	hit.call(Vector2i(1, 1), H.BALL, 5)
+	_check("a level-5 ball scores 10 a brick", game.score == 10, "score %d" % game.score)
+	hit.call(Vector2i(2, 1), H.BALL, 9)
+	_check("a level-9 ball scores 18", game.score == 28, "score %d" % game.score)
+	game.score = 0
+	hit.call(Vector2i(3, 1), H.BALL, 5)
+	hit.call(Vector2i(3, 1), H.BALL, 5)
+	hit.call(Vector2i(3, 1), H.BULLET, 5)
+	_check("every hit on a multi-hit brick scores (10 + 10 + bullet 4)", game.score == 24,
+		"score %d" % game.score)
+	game.score = 0
+	hit.call(Vector2i(5, 5), H.BALL, 5)
+	for i in range(12):        # let the blast reach its neighbours
+		await get_tree().physics_frame
+	_check("an explosive scores the hit, its blast, and 4 per neighbour (10+4+4+4)",
+		game.score == 22, "score %d" % game.score)
+
+	game.score = 0
+	hit.call(Vector2i(0, 9), H.BALL, 5)
+	_check("clearing a board adds no bonus in Classic", game.score == 10, "score %d" % game.score)
+	_check("the board did clear", game.is_board_complete_flag)
+	game.is_board_complete_flag = false   # cancels the pending transition
+
+func _test_original_brick_types():
+	print("[original brick types]  (invisible bricks; bricks that harden when hit)")
+	await _classic_reset({Vector2i(2, 2): "V", Vector2i(4, 2): "R", Vector2i(0, 9): "S"})
+	var H = load("res://scripts/brick.gd").Hit
+	var hidden = _brick_at(Vector2i(2, 2))
+	var hard = _brick_at(Vector2i(4, 2))
+	_check("all three count toward the clear", game.bricks_remaining == 3,
+		"%d remaining" % game.bricks_remaining)
+	_check("an invisible brick is not drawn", hidden != null and not hidden.visible)
+
+	# The ball must still bounce off a brick it cannot see.
+	var b = game.ball
+	var at: Vector2 = BoardGen.cell_center(Vector2i(2, 2))
+	_fly(b, Vector2(at.x, at.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if b.velocity.y > 0.0:
+			break
+	_check("the ball bounces off an invisible brick", b.velocity.y > 0.0, str(b.velocity))
+	_check("its first hit reveals it as an ordinary brick, without destroying it",
+		is_instance_valid(hidden) and not hidden.is_destroyed and hidden.visible \
+			and hidden.brick_type == "standard")
+	_check("the reveal scores like any hit (2 x level 5)", game.score == 10, "score %d" % game.score)
+	_check("revealing does not clear it", game.bricks_remaining == 3,
+		"%d remaining" % game.bricks_remaining)
+	b.is_active = false
+
+	game.score = 0
+	hard.last_hit_by = H.BALL
+	hard.hit_level = 5
+	hard.take_damage(1)
+	_check("a hardening brick's first hit turns it to steel",
+		not hard.is_destroyed and hard.is_indestructible())
+	_check("hardening counts as clearing it, and scores the hit",
+		game.bricks_remaining == 2 and game.score == 10,
+		"%d remaining, score %d" % [game.bricks_remaining, game.score])
+	hard.take_damage(1)
+	_check("once steel it shrugs off further hits", not hard.is_destroyed)
+
+	await _classic_reset({Vector2i(2, 2): "V", Vector2i(4, 2): "R", Vector2i(0, 9): "S"})
+	game.soften_bricks()
+	var shown = _brick_at(Vector2i(2, 2))
+	var softened = _brick_at(Vector2i(4, 2))
+	_check("Zap reveals invisible bricks", shown != null and shown.visible \
+		and shown.brick_type == "standard")
+	_check("Zap turns hardening bricks ordinary", softened != null \
+		and softened.brick_type == "standard")
+
+	await _classic_reset({Vector2i(4, 2): "R", Vector2i(0, 9): "S"})
+	game.powerup_manager.activate_powerup(PU.Type.THRU_BRICK)
+	at = BoardGen.cell_center(Vector2i(4, 2))
+	_fly(game.ball, Vector2(at.x, at.y + 60.0), Vector2(60, -240))
+	for i in range(30):
+		await get_tree().physics_frame
+		if game.ball.position.y < at.y - 20.0:
+			break
+	_check("Thru destroys a hardening brick before it can harden",
+		_brick_at(Vector2i(4, 2)) == null and game.bricks_remaining == 1,
+		"%d remaining" % game.bricks_remaining)
+	game.powerup_manager.clear_all()
+
+	# Thru rolls no capsule for a brick it smashes early, as in the original.
+	await _classic_reset({Vector2i(3, 2): "M", Vector2i(8, 2): "S", Vector2i(0, 9): "S"})
+	game.classic_drop_chance = 1.0
+	game.powerup_manager.activate_powerup(PU.Type.THRU_BRICK)
+	var tough = _brick_at(Vector2i(3, 2))
+	tough.last_hit_by = H.BALL
+	tough.smash()
+	await get_tree().physics_frame
+	var after_tough: int = game.capsules_in_play()
+	var plain = _brick_at(Vector2i(8, 2))
+	plain.last_hit_by = H.BALL
+	plain.smash()
+	await get_tree().physics_frame
+	_check("Thru rolls no capsule for a multi-hit brick it smashes early; an ordinary one can",
+		after_tough == 0 and game.capsules_in_play() == 1,
+		"after multi-hit %d, after ordinary %d" % [after_tough, game.capsules_in_play()])
+	game.powerup_manager.clear_all()
+	game._clear_falling_powerups()
+
+	# The board completes when its last brick hardens.
+	await _classic_reset({Vector2i(4, 2): "R"})
+	var last = _brick_at(Vector2i(4, 2))
+	last.last_hit_by = H.BALL
+	last.take_damage(1)
+	_check("hardening the last brick clears the board", game.is_board_complete_flag)
+	game.is_board_complete_flag = false   # cancels the pending transition
+
+func _test_classic_finish_details():
+	print("[classic: details]  (blast steps, catch box, fireball look, fuse hum)")
+	var H = load("res://scripts/brick.gd").Hit
+	await _classic_reset({Vector2i(5, 5): "E", Vector2i(6, 5): "E", Vector2i(7, 5): "S",
+		Vector2i(0, 0): "S"})
+	var first = _brick_at(Vector2i(5, 5))
+	first.last_hit_by = H.BALL
+	first.take_damage(1)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var after_2 := _brick_at(Vector2i(6, 5)) != null
+	for i in range(4):
+		await get_tree().physics_frame
+	var after_6 := [_brick_at(Vector2i(6, 5)) != null, _brick_at(Vector2i(7, 5)) != null]
+	for i in range(8):
+		await get_tree().physics_frame
+	var after_14 := _brick_at(Vector2i(7, 5)) != null
+	_check("a blast chain spreads a step every few frames, not all at once",
+		after_2 and not after_6[0] and after_6[1] and not after_14,
+		"neighbour alive at 2 frames=%s; at 6 frames neighbour=%s next=%s; next at 14=%s"
+			% [after_2, after_6[0], after_6[1], after_14])
+
+	# Catch box: the paddle minus 5 px at each end.
+	await _classic_reset({Vector2i(0, 0): "S"})
+	game.ball.is_parked = false
+	game.ball.is_active = false
+	var p = game.paddle
+	await get_tree().physics_frame
+	var half: float = p.paddle_width / 2.0
+	var results := []
+	for offset in [half + 12.0, half - 2.0]:   # grazing the end / inside the box
+		var lives0: int = game.lives
+		var cap = PU.new()
+		cap.setup(PU.Type.EXTRA_LIFE)
+		cap.position = Vector2(p.position.x + offset, p.position.y - 40.0)
+		cap.launch(Vector2(0, 120))
+		cap.collected.connect(game.powerup_manager.activate_powerup)
+		game.playfield.add_child(cap)
+		for i in range(60):
+			await get_tree().physics_frame
+			if not is_instance_valid(cap):
+				break
+		results.append(game.lives > lives0)
+		if is_instance_valid(cap):
+			cap.queue_free()
+	_check("a capsule grazing the paddle's last 5 px is not caught; one inside is",
+		results == [false, true], "graze caught=%s, inside caught=%s" % results)
+
+	game.powerup_manager.activate_powerup(PU.Type.FIREBALL)
+	var b = game.ball
+	_check("a fireball looks like fire and trails flame",
+		b._disc.color == Ball.FIRE_LIGHT and b._flames.emitting)
+	game.powerup_manager.clear_all()
+	_check("and looks normal again once the effect ends",
+		b._disc.color == Ball.BALL_LIGHT and not b._flames.emitting)
+
+	# The fuse hum fades in as the last brick's fuse burns down.
+	await _classic_reset({Vector2i(1, 1): "S"})
+	for i in range(4):
+		await get_tree().physics_frame
+	var am = game.audio_manager
+	var quiet: float = am.voltage_player.volume_db
+	_check("one brick left: the fuse hums", am.is_voltage_playing(), "%.1f dB" % quiet)
+	game._last_brick_timer = game._last_brick_fuse * 0.1
+	for i in range(2):
+		await get_tree().physics_frame
+	var loud: float = am.voltage_player.volume_db
+	_check("the hum grows louder as the fuse burns down", loud > quiet + 20.0,
+		"%.1f dB -> %.1f dB" % [quiet, loud])
+	game._last_brick_timer = 0.001
+	for i in range(3):
+		await get_tree().physics_frame
+	_check("the strike silences it", not am.is_voltage_playing())
+	game.is_board_complete_flag = false
+
+func _test_classic_antistall():
+	print("[classic: anti-stall]  (last brick: lightning after 40-60 s; 300 strikes: zap)")
+	await _classic_reset({Vector2i(1, 1): "S", Vector2i(2, 1): "S"})
+	await get_tree().physics_frame
+	_check("no fuse while two bricks remain", game._last_brick_timer < 0.0)
+	var br = _brick_at(Vector2i(2, 1))
+	br.last_hit_by = br.Hit.BALL
+	br.take_damage(1)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("one brick left lights a 40-60 s fuse",
+		game._last_brick_timer >= 40.0 and game._last_brick_timer <= 60.0,
+		"%.1f s" % game._last_brick_timer)
+	game.score = 0
+	game._last_brick_timer = 0.001
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("when it burns down, lightning takes the last brick", _brick_at(Vector2i(1, 1)) == null)
+	_check("lightning scores like a blast (4)", game.score == 4, "score %d" % game.score)
+	game.is_board_complete_flag = false
+
+	await _classic_reset({Vector2i(1, 1): "I", Vector2i(2, 1): "S"})
+	var b = game.ball
+	b.stall_bounces = 300
+	_fly(b, Vector2(600.0, 300.0), Vector2(240, 180))
+	for i in range(20):
+		await get_tree().physics_frame
+		if b.velocity.x < 0.0:
+			break
+	var solid = _brick_at(Vector2i(1, 1))
+	_check("300 strikes without the paddle zaps the board",
+		solid != null and solid.brick_type == "standard" and game.bricks_remaining == 2,
+		"type %s, %d remaining" % [solid.brick_type if solid else "-", game.bricks_remaining])
+
+func _test_falling_bricks_floor():
+	print("[falling bricks: remixed rules also stop at the floor]  (D-041)")
+	await _classic_reset({Vector2i(4, 0): "S", Vector2i(4, 1): "S", Vector2i(4, 3): "S"})
+	Rules.apply_preset(Rules.Preset.ALL_NEW)
+	for i in range(400):
+		game._slide_bricks_down(0.5)
+	var ys: Array = []
+	for br in _live_bricks():
+		ys.append(br.position.y)
+	ys.sort()
+	var floor_y: float = BoardGen.cell_center(Vector2i(0, BoardGen.GRID_ROWS - 1)).y
+	_check("sliding bricks settle on the floor, stacked, not overlapping",
+		ys.size() == 3 and is_equal_approx(ys[2], floor_y) \
+			and ys[2] - ys[1] >= BoardGen.BRICK_H - 0.01 and ys[1] - ys[0] >= BoardGen.BRICK_H - 0.01,
+		str(ys))
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+
+var _classic_bad := ""
+
+func _sample_classic():
+	var b = game.ball
+	if not b.is_active or _classic_bad != "":
+		return
+	var v: Vector2 = b.velocity
+	var px := v / 60.0
+	if is_nan(v.x) or is_nan(v.y):
+		_classic_bad = "NaN"
+	elif px.x != roundf(px.x) or px.y != roundf(px.y):
+		_classic_bad = "not whole pixels per frame: %s" % v
+	elif absf(px.x) < 1.0 or absf(px.y) < 1.0:
+		_classic_bad = "flat or vertical: %s" % v
+	elif v.length() > 600.0:
+		_classic_bad = "faster than level 9: %s" % v
+	elif b.position.x < -2.0 or b.position.x > 642.0 or b.position.y < -2.0:
+		_classic_bad = "left the field at %s" % b.position
+
+func _test_classic_rally():
+	print("[classic: rally]  (the original's rules, live, for 30 s)")
+	await _classic_reset()
+	game.bricks_remaining = game.board_generator.create_board(1, game.bricks_container, game)
+	await get_tree().physics_frame
+	var before: int = game.bricks_remaining
+	game.launch_ball()
+	_classic_bad = ""
+	for i in range(1800):
+		# Aim off-centre in proportion to the paddle, so the rally sweeps the
+		# same spread of the 8 zones (about 45-135 degrees) whatever the base
+		# width. A fixed 16 px reached only the steepest four on the 73 px
+		# classic paddle, and steep returns clear far fewer bricks.
+		_frame += 1
+		if game.ball.is_active:
+			game.paddle.target_x = game.ball.position.x \
+				+ game.paddle.paddle_width * 0.27 * sin(_frame * 0.07)
+		_sample_classic()
+		await get_tree().physics_frame
+	_check("a classic rally clears a meaningful share of the board",
+		before - game.bricks_remaining >= 12,
+		"destroyed %d of %d" % [before - game.bricks_remaining, before])
+	_check("classic scoring paid out", game.score > 0, "score %d" % game.score)
+	_check("the ball always moved in whole pixels, never flat or vertical, never over level 9",
+		_classic_bad == "", _classic_bad)
+
+func _test_combo_rally():
+	print("[combo: rally]  (original rules + english/spin, smart drops, quick anti-stall)")
+	await _classic_reset()
+	Rules.apply_preset(Rules.Preset.COMBO)
+	game.powerup_drop_chance = 0.0
+	game.bricks_remaining = game.board_generator.create_board(1, game.bricks_container, game)
+	await get_tree().physics_frame
+	var before: int = game.bricks_remaining
+	game.reset_ball()
+	await get_tree().physics_frame
+	game.launch_ball()
+	var bad := ""
+	var top := 0.0
+	for i in range(1200):
+		_autopilot()
+		var b = game.ball
+		if b.is_active and bad == "":
+			if is_nan(b.velocity.x) or is_nan(b.position.x):
+				bad = "NaN"
+			elif b.position.x < -2.0 or b.position.x > 642.0 or b.position.y < -2.0:
+				bad = "left the field at %s" % b.position
+			top = maxf(top, b.velocity.length())
+		await get_tree().physics_frame
+	_check("Combo plays: bricks fall, the ball stays sane", before - game.bricks_remaining >= 3 \
+		and bad == "" and top <= 600.0,
+		"destroyed %d, peak %.0f px/s %s" % [before - game.bricks_remaining, top, bad])
+	game.powerup_drop_chance = 0.15
+	Rules.apply_preset(Rules.Preset.CLASSIC)
+
+func _test_campaign_ends():
+	print("[campaign end]  (D-040: clearing the last board ends the run)")
+	await _classic_reset({Vector2i(0, 0): "S"})
+	var last: int = game.board_generator.board_count()
+	game.current_level = last
+	var br = _brick_at(Vector2i(0, 0))
+	br.last_hit_by = br.Hit.BALL
+	br.take_damage(1)
+	for i in range(240):
+		await get_tree().physics_frame
+		if game.is_game_over:
+			break
+	_check("clearing board %d ends the game" % last, game.is_game_over)
+	_check("it does not wrap back to a board", game.current_level == last,
+		"level %d" % game.current_level)
+	_check("the end screen says the campaign is complete",
+		game.game_over_screen._title.text == "CAMPAIGN COMPLETE", game.game_over_screen._title.text)
+	game.game_over_screen.is_entering_name = false
+	game.game_over_screen.visible = false
+	game.high_scores.clear_table()
 
 # -------------------------------------------------------------------- report
 

@@ -131,7 +131,7 @@ func handle_key(event: InputEventKey) -> bool:
 	if event.ctrl_pressed:
 		match event.keycode:
 			KEY_F1:
-				game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+				game.paddle.paddle_width = game.paddle.base_width()
 				toast("CHEAT: paddle reset"); return true
 			KEY_F2:
 				game.powerup_manager.activate_powerup(PowerUpScript.Type.GRAB_PADDLE)
@@ -150,7 +150,7 @@ func handle_key(event: InputEventKey) -> bool:
 	# no collision with system shortcuts.
 	match event.keycode:
 		KEY_1:
-			game.paddle.paddle_width = game.paddle.DEFAULT_WIDTH
+			game.paddle.paddle_width = game.paddle.base_width()
 			toast("CHEAT: paddle reset"); return true
 		KEY_2:
 			game.powerup_manager.activate_powerup(PowerUpScript.Type.GRAB_PADDLE)

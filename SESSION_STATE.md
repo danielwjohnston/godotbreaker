@@ -2,90 +2,111 @@
 
 ## Current Objective
 
-Work the OPEN list in `docs/DEFECTS.md` (D-027, D-040 … D-048), highest value
-first: **D-040 (the campaign has no ending)** and **D-047 (the suite is not
-hermetic — it destroys the player's real `user://` save data)**.
+The game now follows the **original DX-Ball 1.07 rules** (Classic, the default)
+with this project's additions as **toggleable addons** and presets (Combo,
+All New). See `docs/RULESETS.md`. Next: the remaining gaps between Classic and
+the original (the "Known deviations" table there), then the OPEN list in
+`docs/DEFECTS.md`.
 
 ## Current Stage
 
-**Stage 6/7 — power-ups and board system, post-gauntlet repair.**
-Not Stage 12. The earlier "ready to export" record was retracted; see
-`GAUNTLET_STATUS.md`.
+**Stage 6/7 — power-ups and board system**, now with two rule sets.
+Not Stage 12; see `GAUNTLET_STATUS.md`.
 
 ## Last Known Good Commit
 
-`main`, pushed. Suite: **134 checks, 0 failures, exit 0**.
+Branch `claude/trusting-babbage-cip84e`. Suite: **245 checks, 0 failures, exit 0**
+on Godot 4.7.2 (Linux headless), two consecutive runs on 2026-11-30.
+
+**2026-10-25 triage pass:** merged `main` into this branch (one commit: the PR
+template; no gameplay files touched). The suite was not re-run then; the
+2026-11-30 runs above cover the merged branch.
+
+**2026-11-30 re-check of the reconstruction** (`d58af82`, 429 commits on): no
+rule changed. Its recorded paddle widths (146 live, 219 in fixtures) imply a
+73 px base, so Classic now uses 73 (All New keeps 60). See
+`docs/DXBALL_REFERENCE.md` Addendum 4.
 
 ## Completed This Session
 
-- **Phase 1 (parity):** boards moved to external data and grown 12 → 50
-  (`boards/campaign.txt`, `tools/gen_boards.py`); persistent top-10 high-score
-  table with initials entry; title menu wired (it had been unreachable dead
-  code); frame-rate independence measured at 0.001 px across 30/60/120/144 Hz.
-- **Phase 2 (gauntlet):** three independent critics, all FAIL, 23 findings.
-- **Phase 3 (repair):** 12 findings fixed, each with a regression assertion.
-  108 → 134 checks.
-- Audited six foreign working-tree edits from another agent: four kept, one
-  reverted, one documentation change corrected.
+- **Reference:** read the decompiled, function-matched reconstruction of
+  `DXBALL.EXE` (github.com/N0zoM1z0/dx-ball) for behaviour and numbers only.
+  The owner chose to follow it. `docs/DXBALL_REFERENCE.md` Addendum 3 settles the
+  UNCERTAIN rows and lists main-body claims the source contradicts.
+- **Rules module** `scripts/rules.gd`: 9 addons, presets, saved to
+  `user://dx_ball_settings.cfg`; **Rules & Addons** screen on the title menu.
+- **Classic rules** implemented: 8 paddle zones, integer speed levels with the
+  original's velocity truncation, 40-strike ramp, timer-less power-ups with the
+  original semantics, the 1-in-19 drop table with one capsule at a time,
+  arcing capsules, 2 × level scoring, last-brick fuse and 300-strike zap.
+- **D-040** (campaign never ended) and **D-041** (Falling Bricks had no floor)
+  fixed in both rule sets.
+- Found and fixed along the way: D-049 (RNG-dependent pierce check), D-050
+  (bullets surviving a clear), D-051 (shake drew simulation randomness).
+- The 151 legacy checks run under All New and still pass; 92 new checks cover
+  the rules module, the Rules screen and Classic.
+- Mutation-tested (7 of 7 caught): wrong paddle zone, one-capsule rule removed,
+  ramp disabled, grid floor removed, Extra Life quirk removed, bounce speed
+  altered, capsule gravity removed. The serve check missed the wrong zone at
+  first (80 and 75 degrees give the same level-5 vector); it now asserts the angle.
 
 ## Current Findings
 
-- The gauntlet caught a campaign that **dead-ended at level 7** — and an
-  analysis of mine that had declared those boards clean an hour earlier. My
-  check looked at each brick's four neighbours; the correct test is a flood-fill
-  from outside the grid. That is now asserted for all 50 boards.
-- Power-up collection had **no coverage at all**. Proven by mutation: making
-  every capsule uncatchable left the suite green at 108/0.
-- The multiball life rule was recorded PASS while **no test could reach the
-  branch** (`clear_all()` freed the extras before the loss was staged).
-- Two of my own edits this session silently failed to apply because a string
-  anchor had drifted. Both were caught only by the new assertions.
-
-## Current Failure
-
-None blocking. Ten findings open, listed in `docs/DEFECTS.md`.
+- All New is intended to be the old rules exactly. Two places needed care to
+  stay bit-identical: the serve must not normalise the direction twice, and
+  `launch()` must keep resetting the modern speed. D-053 records the latter.
+- The suite is not bit-reproducible run to run (D-052): process-time timers.
+  A regression diff of printed scores is therefore not meaningful; rely on checks.
 
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 134 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 243 checks, exit 0
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
+godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
+godot --headless --path . --export-release "Windows" build/Windows/DX-Ball.exe
+godot --headless --path . --export-release "Linux" build/Linux/DX-Ball.x86_64
 ```
 
-Launch via `open -a Godot`, not the bare `godot` symlink: the symlink runs the
-binary without bundle identity, so macOS screen capture cannot see the window.
+Exports need the 4.7.2 export templates installed. Presets pack
+`boards/*.txt` explicitly: the default filter takes resources only, and the
+first export shipped without the campaign (it fell back to one placeholder
+board). The universal macOS build needs `import_etc2_astc` on, and is ad-hoc
+signed only (not notarized).
 
 Controls: mouse = paddle · click/SPACE = serve, release grab, fire guns ·
-ESC = pause · R = restart · Q = quit
+ESC/P = pause · R = restart · Q = quit
 
 ## Files Currently Involved
 
-- `scripts/ball.gd`, `paddle.gd`, `brick.gd`, `wall.gd`, `bullet.gd`
-- `scripts/game.gd`, `powerup.gd`, `powerup_manager.gd`, `high_scores.gd`
-- `scripts/board_generator.gd` + `boards/campaign.txt` + `tools/gen_boards.py`
-- `scripts/gameplay_test.gd` + `scenes/test_runner.tscn` — the only real evidence
+- `scripts/rules.gd` — rule sets and addon toggles
+- `scripts/ball.gd` — classic motion model alongside the modern one
+- `scripts/powerup_manager.gd`, `powerup.gd`, `paddle.gd`, `bullet.gd`, `brick.gd`
+- `scripts/game.gd` — scoring, drops, explosions, anti-stall, campaign end
+- `scripts/main_menu.gd` — Rules & Addons screen
+- `scripts/gameplay_test.gd` — sections headed `classic:` and `rules:`
 
 ## Next Actions
 
-1. **D-040** — the campaign never ends; clearing board 50 re-serves board 50.
-2. **D-047** — make the suite hermetic; it currently reads and destroys the
-   player's real save data under `user://`.
-3. **D-041** — Falling Bricks has no floor; repeated catches push the field
-   permanently past the ball-loss line.
-4. **D-027** — investigate the unexplained upward motion of a just-promoted ball.
-5. Re-run the gauntlet on the settled result (three critics, not eight).
+1. Brick types the original has and we do not: invisible bricks, bricks that
+   turn indestructible when hit (FEATURE_PARITY A21).
+2. Fireball / small-ball visuals; the last-brick rising hum.
+3. D-052 — make timers count physics time so the suite is bit-reproducible.
+4. Re-run the gauntlet (three critics) on the two rule sets.
 
 ## Do Not Forget
 
-- A green harness is **not** a finished game. The open rows are real gaps.
-- Never record PASS without runtime evidence (§34, §36). This project has now
-  produced false PASSes **three separate times**.
-- Prove a new check can fail before trusting it — by mutation or a validity gate.
-- Do not edit files underneath a read-only audit; that voided the first attempt.
-- Eight-agent fan-outs have been killed by usage limits twice. Three works.
-- Verify that string-anchored edits actually applied; two silently did not.
+- A green harness is **not** a finished game.
+- Never record PASS without runtime evidence. Prove a new check can fail first —
+  this session's first serve check passed under a wrong zone until it also
+  asserted the angle.
+- The reconstruction is for behaviour and numbers. Never copy its code, and never
+  use the original's boards, art or sound.
+- Verify that string-anchored edits actually applied.
 
 ## Blockers
 
-- macOS export templates for 4.7.2 absent (Stage 12 only, deliberately deferred).
+- None for builds: Windows, Linux and universal macOS exports work from Linux
+  (2026-11-30, pre-release `v0.1.0-preview.1`). Proper macOS signing and
+  notarization would need an Apple Developer ID.

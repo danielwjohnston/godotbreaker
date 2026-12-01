@@ -381,3 +381,79 @@ analysis capability); everything below comes from the page text.
 Ball speed in px/frame, paddle dimensions, capsule fall speed, drop rate, and
 power-up durations remain **UNCERTAIN**. None are in the description. Measuring
 them needs the video stepped frame by frame, or the original played directly.
+
+---
+
+# Addendum 3 — 2026-10-16: the decompiled reconstruction
+
+**Source.** github.com/N0zoM1z0/dx-ball — a function-by-function reconstruction of
+English DX-Ball v1.07 as C, recompiled with the original-era compiler and
+compared byte for byte against `DXBALL.EXE`. Its recorded runs also compare live
+ball vectors between the original and the rebuild.
+
+**Policy change.** Earlier addenda declined decompiled material. On 2026-10-16 the
+project owner chose to follow the original's rules exactly, with this project's
+additions as toggleable addons (`docs/RULESETS.md`). The reconstruction is used for
+**behaviour and numbers only**: no code, artwork, audio or board layouts are
+taken. Confidence label for this addendum: **DECOMPILED** — read from source that
+matches the shipped binary, which is stronger than OBSERVED for exact values.
+
+Power-up names are inferred: the source numbers its 19 capsule kinds. Each was
+matched to the reference card by what it does and which sound it plays.
+
+## Uncertain rows from Addenda 1–2, settled
+
+| Claim | Was | Now (DECOMPILED) |
+|---|---|---|
+| Paddle hit zones | UNCERTAIN (5) | **8 zones**: 150/135/120/105/75/60/45/30°, edges at 7/20/35/50/65/80/93 % of width. No vertical. |
+| Ball speed | UNCERTAIN | Integer level 4–9, start 5; whole px/frame from truncated trig tables. ≈ 250–320 px/s at the start, ≈ 500–590 at level 9 (60 Hz). |
+| Speed ramp | "each collision" | +1 level on a paddle touch after > 40 wall/brick strikes. |
+| Fast Ball decays | UNCERTAIN | **Rejected.** +2 levels, permanent until life lost. |
+| Drop rate | UNCERTAIN (10–15 %) | 20 %, and only while no capsule is falling. |
+| Power-ups have no timers | UNCERTAIN | **Confirmed.** Everything lasts until a life is lost or the board changes. |
+| +100 per capsule | OBSERVED (in-game hint) | Confirmed: +100 on every catch. |
+| Score scales with speed | OBSERVED (in-game hint) | Confirmed: 2 × speed level per scoring hit. |
+| Capsule drop inherits ball trajectory | UNCERTAIN | Confirmed: ball dx and half its dy, then gravity. |
+| Level Warp costs remaining bricks' value | REPORTED | Only as lost opportunity: no score is deducted. |
+| Anti-stall lightning | CORROBORATED | Confirmed: one brick left → 40–60 s fuse with a rising voltage sound → lightning. Plus a second rule: 300 strikes without the paddle → Zap Bricks. |
+| Invisible bricks | REPORTED | Confirmed: a hidden brick type, revealed by its first hit or by Zap. Not implemented yet. |
+| 640×480, 60 fps | CORROBORATED | Confirmed: playfield walls at x = 20 and 619, bricks from y = 50, paddle at y = 450. |
+
+## Claims in the main body above that the source contradicts
+
+| Main-body claim | Original |
+|---|---|
+| Speed 150–600 px/**frame** | 4–9 px/frame |
+| ~30 % of bricks drop a power-up | 20 %, one at a time |
+| Durations 8–20 s | No durations |
+| Explosive brick 50 points; chain bonus | 4 per brick in a blast |
+| Board-completion bonus 1000–5000 | None |
+| Extra life at 10,000 points | None; only the capsule |
+| Zap destroys 10–15 bricks | Zap destroys nothing: it softens special bricks |
+| Detonate ~40 bricks | Set-Off sets off every explosive brick; each blast takes its 3×3 block |
+| Restart keeps board, score, lives | Keeps board and score; the life is spent |
+| Board 8 wide × 5 high | 20 × 20 cells of 30 × 15 px |
+
+The full rule set, as implemented, is in `docs/RULESETS.md`.
+
+---
+
+# Addendum 4 — 2026-11-30: re-check against the reconstruction at `d58af82`
+
+429 commits after the `1c3ecbe` read behind Addendum 3. Every gameplay function
+used for the Classic rules was compared old against new: ball rebounds, bonus
+generation and collection, brick hits, Zap, Multiply, the ball and projectile
+frame, Falling Bricks, explosions, round reset/restart, life loss and the
+last-brick fuse. The changes reshape source to match the compiler (C → C++,
+locals packed into structs, scopes split); **none changes a value or a rule.**
+
+New recorded behaviour, all consistent with `docs/RULESETS.md`:
+
+| Observation (DECOMPILED project's own runs) | Agrees with |
+|---|---|
+| A natural last-brick expiry about 55.3 s after the fuse armed, with the ball still on the paddle; score +4 | 40–60 s fuse; runs while the ball is held; a blast scores 4 |
+| Clearing one brick at the start of a board scores 10 | 2 × level 5 |
+| A live campaign state with paddle width **146**; aim fixtures at **219** | Stepwise Expand from a **73 px** base — adopted for Classic (was a 60 px guess) |
+
+Still not available: the paddle sprite itself, so 73 remains an inference.
+

@@ -140,6 +140,13 @@ SOUNDS = {
                                    noise(0.36, 0.14, 0.004, 0.9, 0.70)),
     "paddle_explode":  lambda: mix(noise(0.75, 0.44, 0.003, 0.97, 0.90),
                                    tone(G2, G1 * 0.62, 0.75, "sine", 0.50, 0.003, 0.96)),
+    # --- the last-brick fuse: a looping electrical hum the game fades in.
+    # Exactly one second, with whole cycles of every tone, so it loops without
+    # a click; tones only (no noise), so the seeded RNG -- and with it every
+    # other sound here -- is unchanged by its addition.
+    "voltage":         lambda: mix(tone(49.0, 49.0, 1.0, "sine", 0.30, 0.0, 0.0),
+                                   tone(98.0, 98.0, 1.0, "square", 0.07, 0.0, 0.0),
+                                   tone(147.0, 147.0, 1.0, "tri", 0.12, 0.0, 0.0)),
 }
 
 if __name__ == "__main__":

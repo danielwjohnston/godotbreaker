@@ -8,6 +8,14 @@ Create an **original, creatively independent** arcade experience that captures w
 
 **Not a copy. Not a port. An homage.**
 
+## Rule sets
+
+The game plays by the **original DX-Ball 1.07 rules** by default (**Classic**).
+Everything this project adds is an addon you can switch on from the title menu's
+**Rules & Addons** screen, singly or through a preset: **Combo** (original rules
+with the modern feel) or **All New** (every addon). See
+[docs/RULESETS.md](docs/RULESETS.md).
+
 ## Project Status
 
 **Stage 0 — Environment Reconnaissance** (IN PROGRESS)
@@ -122,10 +130,11 @@ godot -e
 
 This game contains:
 - **Original** boards (no DX-Ball layouts)
-- **Original** power-up designs and interactions
 - **Original** visual identity (retro-PC modern aesthetic)
 - **Original** audio feedback and music
-- **Original** game mechanics and systems
+- The original's **rules** in Classic — behaviour and numbers read from the
+  decompiled reconstruction, no code taken — and **original** remixed rules as
+  addons
 
 What it preserves from DX-Ball:
 - Immediacy and responsiveness

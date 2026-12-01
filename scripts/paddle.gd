@@ -7,7 +7,16 @@ class_name Paddle
 ## smoothing, no acceleration, no interpolation. The paddle position is written
 ## on the same frame the motion event arrives.
 
+## The remixed rules' paddle, the width their fixed 100/38/24 sizes were
+## designed around.
 const DEFAULT_WIDTH := 60.0
+## The original's paddle is one base width that Expand adds to, up to four. The
+## sprite that sets it is not in the reconstruction, but the widths it records --
+## 146 in a live campaign run, 219 in its own fixtures -- are 2x and 3x of 73,
+## the only integer base from which both are reachable.
+const CLASSIC_BASE_WIDTH := 73.0
+## Four classic base widths (292) must fit.
+const MAX_WIDTH := 300.0
 const PADDLE_HEIGHT := 10.0
 const PlayfieldCfg = preload("res://scripts/playfield.gd")
 const PLAYFIELD_WIDTH := PlayfieldCfg.SIZE.x
@@ -15,6 +24,12 @@ const PADDLE_COLOR := Color(0.85, 0.88, 0.95)
 const GUN_COLOR := Color(1.0, 0.72, 0.3)
 const FIRE_COOLDOWN := 0.14
 const BulletScript = preload("res://scripts/bullet.gd")
+const Rules = preload("res://scripts/rules.gd")
+## Classic guns: one volley per click, no cooldown, but never more than this
+## many bullets in the air.
+const CLASSIC_MAX_BULLETS := 6
+## The original's bullets climb 8 px per frame.
+const CLASSIC_BULLET_SPEED := 480.0
 
 var paddle_width: float = DEFAULT_WIDTH: set = _set_paddle_width
 var target_x: float = PLAYFIELD_WIDTH / 2.0
@@ -34,6 +49,9 @@ var _visual: ColorRect
 var _shadow: ColorRect
 var _lit: ColorRect
 var guns_active: bool = false
+## Classic Thru Brick also lets bullets pass through bricks.
+var bullets_pierce: bool = false
+var _bullets: Array = []
 var _fire_cooldown: float = 0.0
 var _gun_marks: Array = []
 
@@ -70,7 +88,7 @@ func _ready():
 	_apply_width()
 
 func _set_paddle_width(value: float) -> void:
-	paddle_width = clampf(value, 20.0, 240.0)
+	paddle_width = clampf(value, 20.0, MAX_WIDTH)
 	_apply_width()
 
 func _apply_width() -> void:
@@ -93,6 +111,10 @@ func _apply_width() -> void:
 		_lit.size = Vector2(paddle_width, 2.0)
 		_lit.position = Vector2(-paddle_width / 2.0, -PADDLE_HEIGHT / 2.0)
 	_position_gun_marks()
+
+static func base_width() -> float:
+	"""The width a fresh paddle starts at under the rules now in force."""
+	return DEFAULT_WIDTH if Rules.on("modern_powerups") else CLASSIC_BASE_WIDTH
 
 func min_x() -> float:
 	return paddle_width / 2.0
@@ -142,11 +164,27 @@ func try_fire() -> bool:
 	button to fire bullets at the bricks." This was previously auto-firing on a
 	timer, which is not the reference behaviour.
 	"""
-	if not guns_active or _fire_cooldown > 0.0:
+	if not guns_active:
 		return false
-	_fire_cooldown = FIRE_COOLDOWN
+	if Rules.on("modern_powerups"):
+		if _fire_cooldown > 0.0:
+			return false
+		_fire_cooldown = FIRE_COOLDOWN
+	elif bullets_in_air() + 2 > CLASSIC_MAX_BULLETS:
+		return false
 	_fire()
 	return true
+
+func clear_bullets() -> void:
+	"""Remove every bullet, including ones whose deferred add has not landed."""
+	for b in _bullets:
+		if is_instance_valid(b):
+			b.queue_free()
+	_bullets.clear()
+
+func bullets_in_air() -> int:
+	_bullets = _bullets.filter(func(b): return is_instance_valid(b) and not b.is_queued_for_deletion())
+	return _bullets.size()
 
 func _fire() -> void:
 	var parent := get_parent()
@@ -155,6 +193,10 @@ func _fire() -> void:
 	for side in [-1.0, 1.0]:
 		var b = BulletScript.new()
 		b.position = position + Vector2(side * (paddle_width / 2.0 - 5.0), -PADDLE_HEIGHT)
+		if not Rules.on("modern_powerups"):
+			b.speed = CLASSIC_BULLET_SPEED
+			b.pierce = bullets_pierce
+		_bullets.append(b)
 		# Fired from _physics_process; defer so the Area2D is not inserted
 		# mid-flush.
 		parent.call_deferred("add_child", b)
