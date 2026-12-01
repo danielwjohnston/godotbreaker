@@ -16,7 +16,7 @@ the web build fix (D-058).
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **297 checks, 0 failures** on
+Branch `claude/trusting-babbage-cip84e`. Suite: **299 checks, 0 failures** on
 Godot 4.7.2 (Linux headless), 2026-12-01. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
@@ -33,6 +33,9 @@ the data packed inside the Windows and macOS builds.
   (pointer confinement is refused in a browser) and its Quit froze the canvas.
   Fixed here; a web export of this branch plays in Chromium with no errors.
 - Version 1.0.1 in `project.godot` and every export preset.
+- `-- --self-test` makes a shipped build run the suite; CI's new `launch` job
+  runs it in the exported program on Windows, macOS and Linux runners. Release
+  templates refuse a scene path, so this is the only way into a real build.
 
 **2026-12-01 — finishing the port:**
 - Original brick types: invisible (`V`) and hardening (`R`), in boards 30+/34+.
@@ -84,7 +87,7 @@ the data packed inside the Windows and macOS builds.
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 297 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 299 checks, exit 0
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
 godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
@@ -115,7 +118,8 @@ ESC/P = pause · R = restart · Q = quit
 
 1. Owner: after merging, push tag `v1.0.1`; the release workflow builds and
    publishes it. (This session may not create releases.)
-2. Launch the Windows and macOS builds on real hardware once; play a board by hand.
+2. Play the Windows and macOS builds by hand once, with a display: CI runs them
+   headless only.
 3. D-052 — make timers count physics time so the suite is bit-reproducible.
 4. Re-run the gauntlet (three critics) on the two rule sets.
 

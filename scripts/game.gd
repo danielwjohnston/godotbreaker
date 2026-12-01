@@ -153,7 +153,26 @@ signal lives_changed(new_lives: int)
 signal level_changed(level: int)
 signal game_over
 
+## `-- --self-test` runs the gameplay suite inside a shipped build. Release
+## builds refuse a scene path on the command line, and CI must exercise the
+## Windows and macOS programs themselves, on their own systems.
+const SELF_TEST_ARG := "--self-test"
+static var _self_test_started := false
+
+static func self_test_requested(user_args: PackedStringArray) -> bool:
+	return SELF_TEST_ARG in user_args
+
 func _ready():
+	# Once only: the suite builds games of its own, which see the same arguments.
+	if self_test_requested(OS.get_cmdline_user_args()) and not _self_test_started:
+		# Before anything reads the player's saves: the suite stashes them first.
+		_self_test_started = true
+		set_process(false)
+		set_physics_process(false)
+		set_process_input(false)
+		get_tree().change_scene_to_file.call_deferred("res://scenes/test_runner.tscn")
+		return
+
 	# Rules first: everything built below reads them.
 	Rules.load_settings()
 

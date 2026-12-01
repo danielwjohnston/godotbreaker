@@ -114,3 +114,56 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.out_dir }}
           retention-days: 7
+
+  launch:
+    # Runs the exported program itself on its own system: release builds take
+    # `-- --self-test` and play the full gameplay suite from their packed data.
+    name: Launch build (${{ matrix.name }})
+    needs: export
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            artifact: dx-ball-windows
+          - name: macOS
+            os: macos-latest
+            artifact: dx-ball-macos
+          - name: Linux
+            os: ubuntu-latest
+            artifact: dx-ball-linux
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: build
+
+      - name: Self-test the Windows program
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'self_test.log'
+          Start-Process -FilePath 'build\DX-Ball.exe' -Wait `
+            -ArgumentList @('--headless', '--log-file', $log, '--', '--self-test')
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern 'RESULT: PASS' -Quiet)) { exit 1 }
+
+      - name: Self-test the ${{ matrix.name }} program
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            unzip -q build/DX-Ball.zip -d build/app
+            BIN="$(find build/app -path '*.app/Contents/MacOS/*' -type f | head -n 1)"
+          else
+            BIN=build/DX-Ball.x86_64
+            chmod +x "$BIN"
+          fi
+          "$BIN" --headless --log-file "$PWD/self_test.log" -- --self-test || true
+          cat self_test.log
+          grep -q "RESULT: PASS" self_test.log

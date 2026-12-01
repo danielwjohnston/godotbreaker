@@ -128,6 +128,7 @@ func _ready():
 	await _test_combo_rally()
 	await _test_campaign_ends()
 	await _test_web_build()
+	_test_self_test_switch()
 
 	_report()
 
@@ -2589,4 +2590,11 @@ func _test_web_build():
 	await get_tree().physics_frame
 	_check("web: Q in play does not quit (a quit would end the suite before this line)", true)
 	Playfield.web = was_web
+
+func _test_self_test_switch():
+	print("[self-test]  (CI runs this suite inside the exported programs)")
+	_check("`-- --self-test` asks a shipped build to run the suite",
+		game.self_test_requested(PackedStringArray(["--self-test"])))
+	_check("a normal launch plays the game",
+		not game.self_test_requested(PackedStringArray()))
 

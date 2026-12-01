@@ -22,7 +22,7 @@ with the modern feel) or **All New** (every addon). See
 brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
 ending, high scores, saved progress, music, a power-up guide, a rules screen,
 the board editor and the title's demo-scene dressing are all in, and every rule
-is asserted by the test suite (297 checks). Builds export for Windows, Linux,
+is asserted by the test suite (299 checks). Builds export for Windows, Linux,
 macOS and the web. See [SESSION_STATE.md](SESSION_STATE.md) and
 [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
 
@@ -128,7 +128,7 @@ Needs Godot 4.7.2 and, for exports, its export templates.
 
 ```bash
 godot -e                                             # open in the editor
-godot --headless res://scenes/test_runner.tscn       # the suite: 297 checks
+godot --headless res://scenes/test_runner.tscn       # the suite: 299 checks
 godot --headless --path . --export-release "macOS"   build/macOS/DX-Ball.zip
 godot --headless --path . --export-release "Windows Desktop" build/Windows/DX-Ball.exe
 godot --headless --path . --export-release "Linux"   build/Linux/DX-Ball.x86_64
@@ -137,6 +137,10 @@ python3 tools/gen_boards.py   # regenerate the campaign
 python3 tools/gen_audio.py    # regenerate the sound effects
 python3 tools/gen_music.py    # regenerate the music (numpy + ffmpeg)
 ```
+
+CI also launches the exported Windows, macOS and Linux programs on GitHub's
+Windows, macOS and Linux machines: `DX-Ball --headless -- --self-test` runs the
+whole suite inside a shipped build (release builds accept no scene path).
 
 Pushing a tag `v*` runs `.github/workflows/release.yml`: the suite, the four
 exports, and a GitHub release with the archives and `SHA256SUMS.txt`. A push to
