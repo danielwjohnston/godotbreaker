@@ -18,7 +18,7 @@ with the modern feel) or **All New** (every addon). See
 
 ## Project Status
 
-**Version 1.0.0 — feature-complete port.** The original's rules (Classic), its
+**Version 1.0.1 — feature-complete port.** The original's rules (Classic), its
 brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
 ending, high scores, saved progress, music, a power-up guide, a rules screen,
 the board editor and the title's demo-scene dressing are all in, and every rule

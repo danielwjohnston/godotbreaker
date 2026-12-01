@@ -2,12 +2,13 @@
 
 ## Current Objective
 
-**Version 1.0.0: the port is feature-complete.** Classic follows the original
+**Version 1.0.1: the port is feature-complete.** Classic follows the original
 DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
 `docs/FEATURE_PARITY.md` has every row DONE except the original's own sprite
 art, fonts and themes (deliberately not copied) and G2 (input latency,
 unmeasured). Releases are published by `.github/workflows/release.yml` when the
-owner pushes a `v*` tag; the owner published `v0.1.0-alpha.1` from `main`.
+owner pushes a `v*` tag. Published: `v0.1.0-alpha.1` and `v1.0.0`. 1.0.1 carries
+the web build fix (D-058).
 
 ## Current Stage
 
@@ -21,15 +22,17 @@ the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
 
-**2026-12-01 — the published release:**
-- `v0.1.0-alpha.1` (published by the owner from `main`) checked: all five
-  downloads match `SHA256SUMS.txt`; the Linux build played with real X input
-  (title, Arcade Mode, serve, bricks broken, game over); the web build and the
-  live Pages site played in Chromium.
+**2026-12-01 — the published releases:**
+- `v1.0.0` checked: all five downloads match `SHA256SUMS.txt`; the Linux build
+  played with real X input (title, Arcade Mode, serve, bricks broken, game
+  over); the full suite (292 checks) passes on the game data packed inside the
+  Windows `.exe` and the macOS `.app`.
+- `v0.1.0-alpha.1` checked the same way, and its web build and the live Pages
+  site played in Chromium.
 - That play-through found D-058: the browser build logged an error every frame
   (pointer confinement is refused in a browser) and its Quit froze the canvas.
   Fixed here; a web export of this branch plays in Chromium with no errors.
-- Version 1.0.0 in `project.godot` and every export preset.
+- Version 1.0.1 in `project.godot` and every export preset.
 
 **2026-12-01 — finishing the port:**
 - Original brick types: invisible (`V`) and hardening (`R`), in boards 30+/34+.
@@ -110,8 +113,8 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Next Actions
 
-1. Owner: after merging, push tag `v1.0.0`; the release workflow builds and
-   publishes it. (This session may not create releases or push tags.)
+1. Owner: after merging, push tag `v1.0.1`; the release workflow builds and
+   publishes it. (This session may not create releases.)
 2. Launch the Windows and macOS builds on real hardware once; play a board by hand.
 3. D-052 — make timers count physics time so the suite is bit-reproducible.
 4. Re-run the gauntlet (three critics) on the two rule sets.
