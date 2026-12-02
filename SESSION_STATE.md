@@ -16,7 +16,7 @@ the web build fix (D-058).
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **299 checks, 0 failures** on
+Branch `claude/trusting-babbage-cip84e`. Suite: **300 checks, 0 failures** on
 Godot 4.7.2 (Linux headless), 2026-12-01. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
@@ -38,7 +38,11 @@ the data packed inside the Windows and macOS builds.
   templates refuse a scene path, so this is the only way into a real build.
   First run: the Windows and Linux programs passed every check; on macOS one
   check failed from test timing on a slow runner (D-059), fixed and reproduced
-  here with `--max-fps 10`.
+  here with `--max-fps 10`. Since then all three pass 299 of 299.
+- The launch job also starts each program with its renderer on. Windows fell
+  back to ANGLE on Direct3D 11 (no OpenGL 3.3 driver on the runner) and drew
+  the title; macOS used ANGLE on Metal. The game saves its own frame
+  (`-- --screenshot`), since macOS blocks capturing other apps' windows.
 
 **2026-12-01 — finishing the port:**
 - Original brick types: invisible (`V`) and hardening (`R`), in boards 30+/34+.
@@ -90,7 +94,7 @@ the data packed inside the Windows and macOS builds.
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 299 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 300 checks, exit 0
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
 godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
@@ -121,8 +125,8 @@ ESC/P = pause · R = restart · Q = quit
 
 1. Owner: after merging, push tag `v1.0.1`; the release workflow builds and
    publishes it. (This session may not create releases.)
-2. Play the Windows and macOS builds by hand once, with a display: CI runs them
-   headless only.
+2. Play the Windows and macOS builds by hand once: CI starts their renderers
+   and saves a frame, but no person has played them on real hardware.
 3. D-052 — make timers count physics time so the suite is bit-reproducible.
 4. Re-run the gauntlet (three critics) on the two rule sets.
 

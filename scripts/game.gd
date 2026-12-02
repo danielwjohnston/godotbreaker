@@ -162,6 +162,23 @@ static var _self_test_started := false
 static func self_test_requested(user_args: PackedStringArray) -> bool:
 	return SELF_TEST_ARG in user_args
 
+## `-- --screenshot <path>` saves what the game itself drew, once the title is
+## up: CI's proof that the renderer works on each system, where capturing the
+## screen is not always permitted (macOS).
+static func screenshot_path(user_args: PackedStringArray) -> String:
+	var i := user_args.find("--screenshot")
+	return user_args[i + 1] if i >= 0 and i + 1 < user_args.size() else ""
+
+func _save_screenshot_when_drawn(path: String):
+	var started := Time.get_ticks_msec()
+	# Frames AND time: an uncapped software renderer can draw 300 frames before
+	# the title's fade-in has finished.
+	while Engine.get_process_frames() < 300 or Time.get_ticks_msec() - started < 3000:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var err := get_viewport().get_texture().get_image().save_png(path)
+	print("Screenshot saved to %s: %s" % [path, error_string(err)])
+
 func _ready():
 	# Once only: the suite builds games of its own, which see the same arguments.
 	if self_test_requested(OS.get_cmdline_user_args()) and not _self_test_started:
@@ -260,6 +277,10 @@ func _ready():
 	build_board()
 	reset_ball()
 	_open_menu()
+
+	var shot := screenshot_path(OS.get_cmdline_user_args())
+	if not shot.is_empty() and DisplayServer.get_name() != "headless":
+		_save_screenshot_when_drawn(shot)
 
 func _open_menu():
 	awaiting_menu = true

@@ -170,13 +170,16 @@ jobs:
 
       # The self-test is headless. This launches the same program with its
       # renderer on, on the runner's desktop, to prove graphics start there.
+      # The game saves the frame it drew (`-- --screenshot`), since macOS does
+      # not let a runner capture other apps' windows.
       - name: Rendered launch (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $log = Join-Path $PWD 'render.log'
+          $frame = Join-Path $PWD 'frame-windows.png'
           $p = Start-Process -FilePath 'build\DX-Ball.exe' -PassThru `
-            -ArgumentList @('--log-file', $log, '--quit-after', '900')
+            -ArgumentList @('--log-file', $log, '--quit-after', '900', '--', '--screenshot', $frame)
           $null = $p.Handle
           Start-Sleep -Seconds 10
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
@@ -189,6 +192,7 @@ jobs:
           if (-not $exited) { Write-Error 'the game did not exit'; exit 1 }
           if ($p.ExitCode -ne 0) { Write-Error "exit code $($p.ExitCode)"; exit 1 }
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR' -Quiet) { exit 1 }
+          if (-not (Test-Path $frame)) { Write-Error 'the game saved no frame'; exit 1 }
 
       - name: Rendered launch (${{ matrix.name }})
         if: runner.os != 'Windows'
@@ -197,14 +201,14 @@ jobs:
           set -uo pipefail
           if [ "${{ runner.os }}" = "macOS" ]; then
             BIN="$(find build/app -path '*.app/Contents/MacOS/*' -type f | head -n 1)"
-            "$BIN" --log-file "$PWD/render.log" --quit-after 900 &
+            "$BIN" --log-file "$PWD/render.log" --quit-after 900 -- --screenshot "$PWD/frame-macos.png" &
             pid=$!
             sleep 10
             screencapture -x screenshot-macos.png || echo "screencapture failed"
             wait $pid; code=$?
           else
             xvfb-run -a -s "-screen 0 1280x1024x24" bash -c '
-              build/DX-Ball.x86_64 --log-file "$PWD/render.log" --quit-after 900 &
+              build/DX-Ball.x86_64 --log-file "$PWD/render.log" --quit-after 900 -- --screenshot "$PWD/frame-linux.png" &
               pid=$!
               sleep 10
               import -window root screenshot-linux.png || echo "import failed"
@@ -214,12 +218,15 @@ jobs:
           cat render.log
           [ "$code" -eq 0 ] || { echo "exit code $code"; exit 1; }
           ! grep -q "SCRIPT ERROR" render.log
+          ls frame-*.png || { echo "the game saved no frame"; exit 1; }
 
       - name: Upload launch screenshot
         if: always()
         uses: actions/upload-artifact@v7
         with:
           name: launch-screenshot-${{ matrix.name }}
-          path: screenshot-*.png
+          path: |
+            screenshot-*.png
+            frame-*.png
           if-no-files-found: warn
           retention-days: 14

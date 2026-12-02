@@ -2631,4 +2631,8 @@ func _test_self_test_switch():
 		game.self_test_requested(PackedStringArray(["--self-test"])))
 	_check("a normal launch plays the game",
 		not game.self_test_requested(PackedStringArray()))
+	_check("`-- --screenshot <path>` names where to save the drawn frame",
+		game.screenshot_path(PackedStringArray(["--screenshot", "/tmp/a.png"])) == "/tmp/a.png" \
+			and game.screenshot_path(PackedStringArray(["--screenshot"])) == "" \
+			and game.screenshot_path(PackedStringArray()) == "")
 
