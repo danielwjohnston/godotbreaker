@@ -193,6 +193,8 @@ jobs:
           if ($p.ExitCode -ne 0) { Write-Error "exit code $($p.ExitCode)"; exit 1 }
           if (Select-String -Path $log -Pattern 'SCRIPT ERROR' -Quiet) { exit 1 }
           if (-not (Test-Path $frame)) { Write-Error 'the game saved no frame'; exit 1 }
+          if (Select-String -Path $log -Pattern 'FRAME MISMATCH' -Quiet) { exit 1 }
+          if (-not (Select-String -Path $log -Pattern 'Frame fills the' -Quiet)) { Write-Error 'no frame size check'; exit 1 }
 
       - name: Rendered launch (${{ matrix.name }})
         if: runner.os != 'Windows'
@@ -217,8 +219,11 @@ jobs:
           fi
           cat render.log
           [ "$code" -eq 0 ] || { echo "exit code $code"; exit 1; }
-          ! grep -q "SCRIPT ERROR" render.log
+          ! grep -q "SCRIPT ERROR" render.log || exit 1
           ls frame-*.png || { echo "the game saved no frame"; exit 1; }
+          # The drawn frame must fill the window (D-060).
+          ! grep -q "FRAME MISMATCH" render.log || exit 1
+          grep -q "Frame fills the" render.log || { echo "no frame size check"; exit 1; }
 
       - name: Upload launch screenshot
         if: always()

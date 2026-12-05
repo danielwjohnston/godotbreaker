@@ -176,8 +176,16 @@ func _save_screenshot_when_drawn(path: String):
 	while Engine.get_process_frames() < 300 or Time.get_ticks_msec() - started < 3000:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	var err := get_viewport().get_texture().get_image().save_png(path)
+	var image := get_viewport().get_texture().get_image()
+	var err := image.save_png(path)
 	print("Screenshot saved to %s: %s" % [path, error_string(err)])
+	# The frame must fill the OS window exactly. When the viewport misses a
+	# resize it draws at its old size, cropped, and clicks land off target (D-060).
+	var window := DisplayServer.window_get_size()
+	if image.get_size() != window:
+		printerr("FRAME MISMATCH: drew %s in a %s window" % [image.get_size(), window])
+	else:
+		print("Frame fills the %s window" % [window])
 
 func _ready():
 	# Once only: the suite builds games of its own, which see the same arguments.
@@ -377,10 +385,17 @@ func _fit_window_to_screen():
 	var fit := minf(room.x / base.x, room.y / base.y)
 	var scale := maxf(1.0, floorf(fit * 4.0) / 4.0)
 	var size := Vector2i(base * scale)
-	if size == DisplayServer.window_get_size():
+	# Resize through the Window node, not the DisplayServer (D-060). On X11
+	# the DisplayServer records the new rect at once, so when the window
+	# manager's ConfigureNotify then reports exactly that rect it is dropped
+	# as "no change" and the Window never hears of it: the GL surface shrank
+	# but the viewport kept laying out 1280x960, cropping the frame and
+	# misplacing every click. The Window node updates its viewport itself.
+	var window := get_window()
+	if size == window.size:
 		return
-	DisplayServer.window_set_size(size)
-	DisplayServer.window_set_position(usable.position + (usable.size - size) / 2)
+	window.size = size
+	window.position = usable.position + (usable.size - size) / 2
 
 func is_playing() -> bool:
 	"""True while the player is actually controlling the paddle."""
