@@ -114,3 +114,119 @@ jobs:
           name: ${{ matrix.artifact }}
           path: ${{ matrix.out_dir }}
           retention-days: 7
+
+  launch:
+    # Runs the exported program itself on its own system: release builds take
+    # `-- --self-test` and play the full gameplay suite from their packed data.
+    name: Launch build (${{ matrix.name }})
+    needs: export
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            artifact: dx-ball-windows
+          - name: macOS
+            os: macos-latest
+            artifact: dx-ball-macos
+          - name: Linux
+            os: ubuntu-latest
+            artifact: dx-ball-linux
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.artifact }}
+          path: build
+
+      - name: Self-test the Windows program
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'self_test.log'
+          Start-Process -FilePath 'build\DX-Ball.exe' -Wait `
+            -ArgumentList @('--headless', '--log-file', $log, '--', '--self-test')
+          Get-Content $log
+          if (-not (Select-String -Path $log -Pattern 'RESULT: PASS' -Quiet)) { exit 1 }
+
+      - name: Self-test the ${{ matrix.name }} program
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            unzip -q build/DX-Ball.zip -d build/app
+            BIN="$(find build/app -path '*.app/Contents/MacOS/*' -type f | head -n 1)"
+          else
+            BIN=build/DX-Ball.x86_64
+            chmod +x "$BIN"
+          fi
+          "$BIN" --headless --log-file "$PWD/self_test.log" -- --self-test || true
+          cat self_test.log
+          grep -q "RESULT: PASS" self_test.log
+
+      # The self-test is headless. This launches the same program with its
+      # renderer on, on the runner's desktop, to prove graphics start there.
+      # The game saves the frame it drew (`-- --screenshot`), since macOS does
+      # not let a runner capture other apps' windows.
+      - name: Rendered launch (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $log = Join-Path $PWD 'render.log'
+          $frame = Join-Path $PWD 'frame-windows.png'
+          $p = Start-Process -FilePath 'build\DX-Ball.exe' -PassThru `
+            -ArgumentList @('--log-file', $log, '--quit-after', '900', '--', '--screenshot', $frame)
+          $null = $p.Handle
+          Start-Sleep -Seconds 10
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $bmp.Save((Join-Path $PWD 'screenshot-windows.png'))
+          $exited = $p.WaitForExit(120000)
+          Get-Content $log
+          if (-not $exited) { Write-Error 'the game did not exit'; exit 1 }
+          if ($p.ExitCode -ne 0) { Write-Error "exit code $($p.ExitCode)"; exit 1 }
+          if (Select-String -Path $log -Pattern 'SCRIPT ERROR' -Quiet) { exit 1 }
+          if (-not (Test-Path $frame)) { Write-Error 'the game saved no frame'; exit 1 }
+
+      - name: Rendered launch (${{ matrix.name }})
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          set -uo pipefail
+          if [ "${{ runner.os }}" = "macOS" ]; then
+            BIN="$(find build/app -path '*.app/Contents/MacOS/*' -type f | head -n 1)"
+            "$BIN" --log-file "$PWD/render.log" --quit-after 900 -- --screenshot "$PWD/frame-macos.png" &
+            pid=$!
+            sleep 10
+            screencapture -x screenshot-macos.png || echo "screencapture failed"
+            wait $pid; code=$?
+          else
+            xvfb-run -a -s "-screen 0 1280x1024x24" bash -c '
+              build/DX-Ball.x86_64 --log-file "$PWD/render.log" --quit-after 900 -- --screenshot "$PWD/frame-linux.png" &
+              pid=$!
+              sleep 10
+              import -window root screenshot-linux.png || echo "import failed"
+              wait $pid'
+            code=$?
+          fi
+          cat render.log
+          [ "$code" -eq 0 ] || { echo "exit code $code"; exit 1; }
+          ! grep -q "SCRIPT ERROR" render.log
+          ls frame-*.png || { echo "the game saved no frame"; exit 1; }
+
+      - name: Upload launch screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: launch-screenshot-${{ matrix.name }}
+          path: |
+            screenshot-*.png
+            frame-*.png
+          if-no-files-found: warn
+          retention-days: 14

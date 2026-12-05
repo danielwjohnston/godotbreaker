@@ -117,10 +117,13 @@ func _ready():
 	var half: int = (button_width - 8) / 2
 	var pairs := [[["Rules & Addons", open_options], ["Power-ups & Keys", open_guide]],
 		[["Board Editor", open_editor], ["Quit", _on_quit_pressed]]]
+	if Playfield.web:
+		pairs[1] = [["Board Editor", open_editor]]   # a browser tab has no Quit
 	for pair in pairs:
 		var x: int = center_x
+		var w: int = half if pair.size() == 2 else button_width
 		for spec in pair:
-			var b := _create_button(spec[0], x, y, half, button_height)
+			var b := _create_button(spec[0], x, y, w, button_height)
 			b.add_theme_font_size_override("font_size", 15)
 			b.pressed.connect(spec[1])
 			add_child(b)

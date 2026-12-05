@@ -18,23 +18,27 @@ with the modern feel) or **All New** (every addon). See
 
 ## Project Status
 
-**Version 1.0.0 — feature-complete port.** The original's rules (Classic), its
+**Version 1.0.1 — feature-complete port.** The original's rules (Classic), its
 brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
 ending, high scores, saved progress, music, a power-up guide, a rules screen,
 the board editor and the title's demo-scene dressing are all in, and every rule
-is asserted by the test suite (292 checks). Builds export for Windows, Linux
-and macOS. See [SESSION_STATE.md](SESSION_STATE.md) and
+is asserted by the test suite (300 checks). Builds export for Windows, Linux,
+macOS and the web. See [SESSION_STATE.md](SESSION_STATE.md) and
 [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
+
+**Get it:** downloads for Windows, macOS and Linux are on the
+[Releases page](https://github.com/danielwjohnston/godotbreaker/releases), or
+[play it in the browser](https://danielwjohnston.github.io/godotbreaker/).
 
 ## Playing
 
 | Input | Does |
 |---|---|
-| Mouse | Moves the paddle (the cursor is hidden and kept in the window while you play) |
+| Mouse | Moves the paddle (the cursor is hidden while you play, and kept in the window on desktop) |
 | Click or Space | Serves, lets go of a grabbed ball, fires the guns |
 | P or Esc | Pause (switching to another window pauses too) |
 | F5 / F6 / F7 | Next tune / music off-on / sound effects off-on |
-| R / Q | Restart / quit |
+| R / Q | Restart / quit (no Q or Quit button in the browser: close the tab) |
 | Ctrl-F1 at the title | Board editor (also on the title menu) |
 
 The title menu also has **Rules & Addons** (Classic, Combo, All New, or your
@@ -124,14 +128,25 @@ Needs Godot 4.7.2 and, for exports, its export templates.
 
 ```bash
 godot -e                                             # open in the editor
-godot --headless res://scenes/test_runner.tscn       # the suite: 292 checks
+godot --headless res://scenes/test_runner.tscn       # the suite: 300 checks
 godot --headless --path . --export-release "macOS"   build/macOS/DX-Ball.zip
-godot --headless --path . --export-release "Windows" build/Windows/DX-Ball.exe
+godot --headless --path . --export-release "Windows Desktop" build/Windows/DX-Ball.exe
 godot --headless --path . --export-release "Linux"   build/Linux/DX-Ball.x86_64
+godot --headless --path . --export-release "Web"     build/Web/index.html
 python3 tools/gen_boards.py   # regenerate the campaign
 python3 tools/gen_audio.py    # regenerate the sound effects
 python3 tools/gen_music.py    # regenerate the music (numpy + ffmpeg)
 ```
+
+CI also launches the exported Windows, macOS and Linux programs on GitHub's
+Windows, macOS and Linux machines: `DX-Ball --headless -- --self-test` runs the
+whole suite inside a shipped build (release builds accept no scene path), then
+each program starts again with its renderer on and saves the frame it drew
+(`-- --screenshot <path>`), uploaded as a CI artifact.
+
+Pushing a tag `v*` runs `.github/workflows/release.yml`: the suite, the four
+exports, and a GitHub release with the archives and `SHA256SUMS.txt`. A push to
+`main` redeploys the browser build to GitHub Pages.
 
 The macOS build is universal and ad-hoc signed, not notarized: open it the first
 time with right-click → Open, or System Settings → Privacy & Security → Open

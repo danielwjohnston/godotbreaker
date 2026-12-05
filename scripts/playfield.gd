@@ -28,6 +28,12 @@ class_name Playfield
 
 const SIZE := Vector2(640, 480)
 
+## True in the browser build. A browser tab cannot confine the pointer or quit
+## itself: Godot refuses MOUSE_MODE_CONFINED there (logging an error every
+## frame), and quit() only freezes the canvas. A variable, not a constant, so
+## the suite can exercise the web paths on desktop.
+static var web: bool = OS.has_feature("web")
+
 ## How far below the floor a ball is considered lost.
 const LOSS_MARGIN := 20.0
 

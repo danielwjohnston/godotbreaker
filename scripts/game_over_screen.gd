@@ -39,7 +39,7 @@ func _ready():
 	_score_label = _label("", 22, Color(0.95, 0.95, 1.0), 74.0)
 	_prompt = _label("", 18, Color(1.0, 0.86, 0.3), 108.0)
 	_table = _label("", 14, Color(0.82, 0.86, 0.95), 146.0)
-	_hint = _label("R restart   ·   Q quit", 14, Color(0.6, 0.64, 0.72), 442.0)
+	_hint = _label("R restart" if Playfield.web else "R restart   ·   Q quit", 14, Color(0.6, 0.64, 0.72), 442.0)
 
 func _label(text: String, size: int, colour: Color, y: float) -> Label:
 	var l := Label.new()
