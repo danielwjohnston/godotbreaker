@@ -786,10 +786,18 @@ func _on_ball_lost(_lost_ball):
 
 	await lose_life()
 
+func _wait(seconds: float) -> void:
+	"""Wait out a pause in play, counted in physics steps like everything else
+	in play, not in rendered frames. A timer on frame time ended after however
+	many physics steps the frame rate happened to fit in, so the ball and
+	score drifted from run to run (D-052). Like before, it runs on through a
+	pause (process_always)."""
+	await get_tree().create_timer(seconds, true, true).timeout
+
 func lose_life():
 	"""Spend one life and serve the next ball. Shared by ball loss and Kill Paddle."""
 	if dev_invincible:
-		await get_tree().create_timer(0.3).timeout
+		await _wait(0.3)
 		if not is_game_over and not is_board_complete_flag:
 			reset_ball()
 		return
@@ -807,7 +815,7 @@ func lose_life():
 		_game_over()
 		return
 
-	await get_tree().create_timer(0.6).timeout
+	await _wait(0.6)
 	if not is_game_over and not is_board_complete_flag:
 		reset_ball()
 
@@ -1246,7 +1254,7 @@ func _board_complete():
 	if use_campaign_mode and campaign_manager:
 		campaign_manager.complete_level(score)
 
-	await get_tree().create_timer(BOARD_TRANSITION_DELAY).timeout
+	await _wait(BOARD_TRANSITION_DELAY)
 	if is_game_over:
 		return
 	# The board may have been rebuilt while this transition was pending (a Level

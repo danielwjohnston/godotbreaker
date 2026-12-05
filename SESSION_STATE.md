@@ -2,15 +2,15 @@
 
 ## Current Objective
 
-**Version 1.0.3: the port is feature-complete.** Classic follows the original
+**Version 1.0.4: the port is feature-complete.** Classic follows the original
 DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
 `docs/FEATURE_PARITY.md` has every row DONE except the original's own sprite
 art, fonts and themes (deliberately not copied) and G2 (input latency,
 unmeasured). Releases are published by `.github/workflows/release.yml` when the
 owner pushes a `v*` tag, or when it is run by hand with a tag name. Published:
 `v0.1.0-alpha.1`, `v1.0.0`, `v1.0.1` (the web build fix, D-058), `v1.0.2`
-(the window fixes, D-060 and D-061) and `v1.0.3` (the iPhone browser crash,
-D-062).
+(the window fixes, D-060 and D-061), `v1.0.3` (the iPhone browser crash,
+D-062) and `v1.0.4` (D-052, D-063).
 
 ## Current Stage
 
@@ -18,11 +18,26 @@ D-062).
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **311 checks, 0 failures** on
+Branch `claude/trusting-babbage-cip84e`. Suite: **315 checks, 0 failures** on
 Godot 4.7.2 (Linux headless), 2026-12-05. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
+
+**2026-12-05 — 1.0.4: long-play soak, D-052, D-063:**
+- `tools/soak.gd`: a bot paddle plays the campaign for N game minutes and
+  prints object, node, orphan and memory counts. 40 minutes (17 boards, two
+  games): nothing piles up. 379 short games: static memory steps up, but a
+  plain test scene does the same, so it is the engine's (DEFECTS.md, "Measured").
+- D-052: the re-serve and board-transition waits count physics steps. Two
+  suite runs print the same scores. A new check fails with the old timer
+  (step 37, 3 runs of 3).
+- D-063: catching Split Ball on contact (Combo, All New) logged 16 engine
+  errors. The catch now completes after the physics step. A `Logger` in the
+  suite collects engine errors, so the check can see them.
+- Ran the suite 8 times in a row: 315 of 315 each time. One test-helper race
+  that my D-063 change exposed (2 runs in 8) is fixed.
+- Still varies run to run: values drawn from the RNG (D-064, open, test-only).
 
 **2026-12-05 — 1.0.3: the iPhone browser crash (D-062):**
 - The owner's iPhone (iOS 18+) showed Safari's "A problem repeatedly occurred"
@@ -133,7 +148,8 @@ the data packed inside the Windows and macOS builds.
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 311 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 315 checks, exit 0
+godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- 40   # leak watch
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
 godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
@@ -166,7 +182,7 @@ ESC/P = pause · R = restart · Q = quit
    board 1, with a pause and resume.
 2. Play the Windows and macOS builds by hand once: CI starts their renderers
    and saves a frame, but no person has played them on real hardware.
-3. D-052 — make timers count physics time so the suite is bit-reproducible.
+3. D-064 — trace the remaining RNG drift between suite runs (test-only).
 4. Re-run the gauntlet (three critics) on the two rule sets.
 
 ## Do Not Forget
