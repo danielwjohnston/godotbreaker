@@ -101,7 +101,7 @@ var current_level: int = 1
 var use_campaign_mode: bool = true
 
 var rng := RandomNumberGenerator.new()
-## Presentation randomness (screen shake). Kept off `rng`: shake runs in
+## Presentation randomness (screen shake, lightning shape). Kept off `rng`: shake runs in
 ## _process, whose call count per physics step depends on wall-clock time, so
 ## drawing it from the simulation RNG made seeded runs differ from each other.
 var fx_rng := RandomNumberGenerator.new()
@@ -206,8 +206,11 @@ func _ready():
 	# variability at all, only the player did.
 	#
 	# Determinism is still required for the test suite (Stage 5), so headless
-	# runs stay seeded. Headless is exactly and only the harness.
-	if OS.has_feature("headless"):
+	# runs stay seeded. Headless is exactly and only the harness. Ask the
+	# display server: Godot 4 has no "headless" feature tag, so the check this
+	# replaced, OS.has_feature("headless"), was always false and every suite
+	# run drew a fresh seed (D-064).
+	if DisplayServer.get_name() == "headless":
 		rng.seed = hash("DXBALL")
 	else:
 		rng.randomize()
@@ -696,7 +699,9 @@ func _tick_last_brick(delta: float):
 func _strike_with_lightning(victim):
 	var bolt = LightningScript.new()
 	playfield.add_child(bolt)
-	bolt.strike(victim.position, rng)
+	# The bolt's shape is presentation: draw it from fx_rng, like the shake,
+	# so how a bolt looks never moves the game's own random numbers.
+	bolt.strike(victim.position, fx_rng)
 	audio_manager.play_zap()
 	shake_screen(4.0)
 	victim.last_hit_by = BrickScript.Hit.LIGHTNING

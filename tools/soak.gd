@@ -81,6 +81,9 @@ func _physics_process(delta: float) -> bool:
 			# --script is parsed.
 			var rules = load("res://scripts/rules.gd")
 			rules.apply_preset([rules.Preset.CLASSIC, rules.Preset.COMBO, rules.Preset.ALL_NEW][preset])
+		# Headless runs are seeded for the suite; give every soak game its own
+		# capsules and fuses, drawn from this run's seed.
+		game.rng.seed = rng.randi()
 		if from_board > 1:
 			game.main_menu.play_board.emit(from_board)
 		else:

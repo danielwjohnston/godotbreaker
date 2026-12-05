@@ -18,11 +18,19 @@ D-062), `v1.0.4` (D-052, D-063) and `v1.0.5` (D-065, D-066).
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **319 checks, 0 failures** on
+Branch `claude/trusting-babbage-cip84e`. Suite: **320 checks, 0 failures** on
 Godot 4.7.2 (Linux headless), 2026-12-05. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
+
+**2026-12-05 — after 1.0.5: the suite is reproducible (D-064):**
+- The harness was never seeded: the game asked `OS.has_feature("headless")`,
+  a tag Godot 4 does not have, so every suite run drew a fresh seed. It now
+  asks the display server. Two runs side by side hold the same RNG state at
+  all 320 checks and print the same 320 check lines.
+- The lightning bolt's shape draws from the effects RNG, not the game's.
+- New check: `the suite runs on the fixed seed`.
 
 **2026-12-05 — 1.0.5: two frozen balls, found by soaking each rule set:**
 - `tools/soak.gd` takes a rule set (`classic`, `combo`, `all_new`) and a
@@ -65,7 +73,7 @@ the data packed inside the Windows and macOS builds.
   suite collects engine errors, so the check can see them.
 - Ran the suite 8 times in a row: 315 of 315 each time. One test-helper race
   that my D-063 change exposed (2 runs in 8) is fixed.
-- Still varies run to run: values drawn from the RNG (D-064, open, test-only).
+- Still varied run to run: values drawn from the RNG (D-064, fixed after 1.0.5).
 
 **2026-12-05 — 1.0.3: the iPhone browser crash (D-062):**
 - The owner's iPhone (iOS 18+) showed Safari's "A problem repeatedly occurred"
@@ -170,13 +178,14 @@ the data packed inside the Windows and macOS builds.
 - All New is intended to be the old rules exactly. Two places needed care to
   stay bit-identical: the serve must not normalise the direction twice, and
   `launch()` must keep resetting the modern speed. D-053 records the latter.
-- The suite is not bit-reproducible run to run (D-052): process-time timers.
-  A regression diff of printed scores is therefore not meaningful; rely on checks.
+- The suite is reproducible run to run (D-052, D-064): two runs print the
+  same 320 check lines, details included, so a diff of two runs' output is a
+  meaningful regression check.
 
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 319 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 320 checks, exit 0
 godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- 40   # leak watch
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
@@ -210,8 +219,7 @@ ESC/P = pause · R = restart · Q = quit
    board 1, with a pause and resume.
 2. Play the Windows and macOS builds by hand once: CI starts their renderers
    and saves a frame, but no person has played them on real hardware.
-3. D-064 — trace the remaining RNG drift between suite runs (test-only).
-4. Re-run the gauntlet (three critics) on the two rule sets.
+3. Re-run the gauntlet (three critics) on the two rule sets.
 
 ## Do Not Forget
 
