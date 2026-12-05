@@ -18,11 +18,11 @@ with the modern feel) or **All New** (every addon). See
 
 ## Project Status
 
-**Version 1.0.1 — feature-complete port.** The original's rules (Classic), its
+**Version 1.0.2 — feature-complete port.** The original's rules (Classic), its
 brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
 ending, high scores, saved progress, music, a power-up guide, a rules screen,
 the board editor and the title's demo-scene dressing are all in, and every rule
-is asserted by the test suite (300 checks). Builds export for Windows, Linux,
+is asserted by the test suite (305 checks). Builds export for Windows, Linux,
 macOS and the web. See [SESSION_STATE.md](SESSION_STATE.md) and
 [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
 
@@ -128,7 +128,7 @@ Needs Godot 4.7.2 and, for exports, its export templates.
 
 ```bash
 godot -e                                             # open in the editor
-godot --headless res://scenes/test_runner.tscn       # the suite: 300 checks
+godot --headless res://scenes/test_runner.tscn       # the suite: 305 checks
 godot --headless --path . --export-release "macOS"   build/macOS/DX-Ball.zip
 godot --headless --path . --export-release "Windows Desktop" build/Windows/DX-Ball.exe
 godot --headless --path . --export-release "Linux"   build/Linux/DX-Ball.x86_64
@@ -142,10 +142,13 @@ CI also launches the exported Windows, macOS and Linux programs on GitHub's
 Windows, macOS and Linux machines: `DX-Ball --headless -- --self-test` runs the
 whole suite inside a shipped build (release builds accept no scene path), then
 each program starts again with its renderer on and saves the frame it drew
-(`-- --screenshot <path>`), uploaded as a CI artifact.
+(`-- --screenshot <path>`), uploaded as a CI artifact. The job fails if that
+frame does not exactly fill the program's window.
 
 Pushing a tag `v*` runs `.github/workflows/release.yml`: the suite, the four
-exports, and a GitHub release with the archives and `SHA256SUMS.txt`. A push to
+exports, and a GitHub release with the archives and `SHA256SUMS.txt`. The same
+workflow can be started by hand (Actions → Release → Run workflow) with a tag
+name; it then tags the commit it built. A push to
 `main` redeploys the browser build to GitHub Pages.
 
 The macOS build is universal and ad-hoc signed, not notarized: open it the first

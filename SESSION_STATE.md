@@ -2,25 +2,43 @@
 
 ## Current Objective
 
-**Version 1.0.1: the port is feature-complete.** Classic follows the original
+**Version 1.0.2: the port is feature-complete.** Classic follows the original
 DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
 `docs/FEATURE_PARITY.md` has every row DONE except the original's own sprite
 art, fonts and themes (deliberately not copied) and G2 (input latency,
 unmeasured). Releases are published by `.github/workflows/release.yml` when the
-owner pushes a `v*` tag. Published: `v0.1.0-alpha.1` and `v1.0.0`. 1.0.1 carries
-the web build fix (D-058).
+owner pushes a `v*` tag, or when it is run by hand with a tag name. Published:
+`v0.1.0-alpha.1`, `v1.0.0` and `v1.0.1` (the web build fix, D-058). 1.0.2
+carries the window fixes (D-060, D-061).
 
 ## Current Stage
 
-**Stage 14 — release candidate.**
+**Stage 15 — released; patch releases only.**
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **300 checks, 0 failures** on
-Godot 4.7.2 (Linux headless), 2026-12-01. The same suite also passes running on
+Branch `claude/trusting-babbage-cip84e`. Suite: **305 checks, 0 failures** on
+Godot 4.7.2 (Linux headless), 2026-12-05. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
+
+**2026-12-05 — 1.0.1 published, D-060 found and fixed:**
+- PR #5 merged; `v1.0.1` published by running the release workflow by hand
+  (this session's git access cannot push tags). Checked: all five downloads
+  match `SHA256SUMS.txt`; `-- --self-test` in the downloaded Linux build passes
+  300 of 300; the live Pages site plays in Chromium with no errors (the 1.0.0
+  site logged 33 in the same run).
+- The real-input play test of the downloaded Linux build found D-060: in one
+  launch the frame was drawn at 1280x960 inside a 1120x840 window, cropped,
+  and clicks missed the menu. Godot's X11 backend skipped telling the root
+  Window about the resize. Fixed by resizing through the `Window` node.
+  The game's `--screenshot` run now checks the frame fills the window, and
+  CI fails on a mismatch.
+- D-061: the title menu and game-over screen stayed top-left in a window that
+  is not 4:3 (seen in the macOS CI frame: macOS shrinks a window too big for
+  the screen). They now centre themselves and follow resizes.
+- Version 1.0.2 in `project.godot` and every export preset.
 
 **2026-12-01 — the published releases:**
 - `v1.0.0` checked: all five downloads match `SHA256SUMS.txt`; the Linux build
@@ -94,7 +112,7 @@ the data packed inside the Windows and macOS builds.
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 300 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 305 checks, exit 0
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
 godot --headless --path . --export-release "macOS" build/macOS/DX-Ball.zip
@@ -123,8 +141,8 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Next Actions
 
-1. Owner: after merging, push tag `v1.0.1`; the release workflow builds and
-   publishes it. (This session may not create releases.)
+1. After merging, release `v1.0.2`: Actions → Release → Run workflow on
+   `main` with tag `v1.0.2` (or push the tag). Then check the downloads.
 2. Play the Windows and macOS builds by hand once: CI starts their renderers
    and saves a frame, but no person has played them on real hardware.
 3. D-052 — make timers count physics time so the suite is bit-reproducible.
