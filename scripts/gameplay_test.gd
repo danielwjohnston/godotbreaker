@@ -149,6 +149,11 @@ func _check(name: String, condition: bool, detail: String = ""):
 
 func _test_title_menu():
 	print("[title menu]  (C2 -- these screens used to be unreachable dead code)")
+	# Two suite runs must draw the same numbers, or their results cannot be
+	# compared. The seed was never applied: the check for a headless run asked
+	# for a feature tag Godot 4 does not have (D-064).
+	_check("the suite runs on the fixed seed", game.run_seed == hash("DXBALL"),
+		"seed %d" % game.run_seed)
 	_check("title menu exists", game.main_menu != null)
 	_check("title menu is shown at boot", game.main_menu != null and game.main_menu.visible)
 	_check("gameplay is suspended behind the menu",

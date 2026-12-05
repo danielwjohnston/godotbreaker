@@ -22,7 +22,7 @@ with the modern feel) or **All New** (every addon). See
 brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
 ending, high scores, saved progress, music, a power-up guide, a rules screen,
 the board editor and the title's demo-scene dressing are all in, and every rule
-is asserted by the test suite (319 checks). Builds export for Windows, Linux,
+is asserted by the test suite (320 checks). Builds export for Windows, Linux,
 macOS and the web. See [SESSION_STATE.md](SESSION_STATE.md) and
 [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
 
@@ -128,7 +128,7 @@ Needs Godot 4.7.2 and, for exports, its export templates.
 
 ```bash
 godot -e                                             # open in the editor
-godot --headless res://scenes/test_runner.tscn       # the suite: 319 checks
+godot --headless res://scenes/test_runner.tscn       # the suite: 320 checks
 godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- 40   # 40 min of bot play: leak watch
 godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- 30 classic from=37   # late boards, one rule set; counts engine errors
 godot --headless --path . --export-release "macOS"   build/macOS/DX-Ball.zip
