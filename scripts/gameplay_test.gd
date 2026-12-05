@@ -1811,6 +1811,24 @@ func _test_music():
 	get_tree().paused = false
 	await get_tree().process_frame
 	_check("unpausing lets it go on", not am.music_player.stream_paused)
+	# The browser build restarts a sound on a new Web Audio source each time it
+	# is told "not paused", so saying it every frame piled sources up until iOS
+	# Safari killed the page (D-062). The engine now says it once per pause.
+	_check("nothing re-sends the pause to the music every frame",
+		not am.is_processing() and am.music_player.process_mode == Node.PROCESS_MODE_PAUSABLE)
+
+	get_tree().paused = true
+	await get_tree().process_frame
+	before = am.music_track
+	_press(KEY_F5)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_check("a tune picked at the pause screen waits for play to resume",
+		am.music_track == (before + 1) % 3 and am.music_player.stream_paused)
+	get_tree().paused = false
+	await get_tree().process_frame
+	_check("and plays once it does",
+		am.music_player.playing and not am.music_player.stream_paused)
 
 func _test_board_editor():
 	print("[board editor]  (the original shipped one; Ctrl-F1 at the title)")
@@ -2417,6 +2435,22 @@ func _test_classic_finish_details():
 	var am = game.audio_manager
 	var quiet: float = am.voltage_player.volume_db
 	_check("one brick left: the fuse hums", am.is_voltage_playing(), "%.1f dB" % quiet)
+	var hum = am.voltage_player.get_stream_playback()
+	get_tree().paused = true
+	await _after_process()
+	_check("pausing holds the hum", am.voltage_player.stream_paused)
+	get_tree().paused = false
+	await _after_process()
+	_check("and it hums on where it was when play resumes",
+		am.is_voltage_playing() and not am.voltage_player.stream_paused \
+			and am.voltage_player.get_stream_playback() == hum)
+	get_tree().paused = true
+	await _after_process()
+	am.stop_voltage()
+	_check("a held hum can still be silenced",
+		not am.voltage_player.stream_paused and not am.is_voltage_playing())
+	get_tree().paused = false
+	await _after_process()   # the fuse still burns: the hum starts afresh
 	game._last_brick_timer = game._last_brick_fuse * 0.1
 	for i in range(2):
 		await get_tree().physics_frame

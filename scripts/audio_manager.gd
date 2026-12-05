@@ -49,6 +49,16 @@ func _ready():
 	zap_player = _create_player("res://audio/zap.wav")
 	paddle_explode_player = _create_player("res://audio/paddle_explode.wav")
 	voltage_player = _create_player("res://audio/voltage.wav")
+	# Pause holds the music where it is, and the fuse hum. The engine pauses a
+	# PAUSABLE player when the game pauses and resumes it when play resumes,
+	# telling it once each way. This node itself must run during pause (the
+	# F-keys work at the pause screen), so these two opt back in.
+	#
+	# They used to be told every frame instead, from _process. In the browser
+	# build each "not paused" restarts the sound on a new Web Audio source
+	# without stopping the old one, so the music piled up a source a frame
+	# until iOS Safari killed the page a brick or two into a game (D-062).
+	voltage_player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	var hum = voltage_player.stream
 	if hum is AudioStreamWAV:
 		hum.loop_mode = AudioStreamWAV.LOOP_FORWARD
@@ -57,6 +67,7 @@ func _ready():
 
 	music_player = AudioStreamPlayer.new()
 	music_player.volume_db = MUSIC_VOLUME_DB
+	music_player.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(music_player)
 	for path in MUSIC_TRACKS:
 		var tune = load(path)
@@ -65,14 +76,6 @@ func _ready():
 		if tune:
 			_music_streams.append(tune)
 	_load_music_setting()
-
-func _process(_delta: float):
-	# Pause holds the music where it is; so does a paused fuse hum.
-	var paused := get_tree().paused
-	if music_player:
-		music_player.stream_paused = paused
-	if voltage_player and voltage_player.playing:
-		voltage_player.stream_paused = paused
 
 # ----------------------------------------------------------------------- music
 
@@ -111,6 +114,9 @@ func set_music_enabled(on: bool):
 func _play_track(i: int):
 	music_player.stream = _music_streams[i]
 	music_player.play()
+	# A tune picked at the pause screen (F5, F6) waits for play to resume.
+	if not music_player.can_process():
+		music_player.stream_paused = true
 
 func toggle_effects() -> bool:
 	"""F7: sound effects off, or back on. Returns the new state."""
@@ -191,6 +197,10 @@ func set_voltage(level: float):
 	little in pitch, as the original's did over its countdown."""
 	if voltage_player == null or voltage_player.stream == null or not effects_enabled:
 		return
+	# Paused, the hum is held, not "stopped": starting it again would play it
+	# over the pause screen. The engine resumes it with the game.
+	if not voltage_player.can_process():
+		return
 	var t := clampf(level, 0.0, 1.0)
 	voltage_player.volume_db = lerpf(-36.0, 0.0, t)
 	voltage_player.pitch_scale = lerpf(0.9, 1.25, t)
@@ -198,7 +208,9 @@ func set_voltage(level: float):
 		voltage_player.play()
 
 func stop_voltage():
-	if voltage_player and voltage_player.playing:
+	# A held hum does not count as playing, but must be stopped all the same,
+	# or it would resume with the game after the fuse had ended.
+	if voltage_player and (voltage_player.playing or voltage_player.stream_paused):
 		voltage_player.stop()
 
 func is_voltage_playing() -> bool:
