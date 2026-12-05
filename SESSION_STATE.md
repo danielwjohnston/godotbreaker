@@ -40,6 +40,17 @@ the data packed inside the Windows and macOS builds.
 - Four new checks. Each fix's check fails without it (the D-066 one in all
   six rule-set and wall cases). Five 30-minute Classic soaks from board 37
   afterwards: no frozen ball, no engine errors.
+- Released `v1.0.5` (PR #10; release workflow run by hand). Checked: all four
+  downloads match `SHA256SUMS.txt`; `-- --self-test` in the downloaded Linux
+  build passes 319 of 319, as do the exported Windows, macOS and Linux
+  programs in CI. The live Pages site serves 1.0.5.
+- Long browser sessions under iPhone 13 emulation (invincible via the dev
+  console, served and swiped by touch): 6 minutes on this build and 4 minutes
+  on the live site with a board cleared every minute. One music source the
+  whole time (291 after 30 s on 1.0.2), flat 80 MB of wasm memory, no crash.
+  9-10 fps there is the container's software renderer filling a 3x canvas
+  (44 fps at 1x). Each new board logs 6 WebGL warnings (D-067); frames
+  captured right after look right.
 
 **2026-12-05 — 1.0.4: long-play soak, D-052, D-063:**
 - `tools/soak.gd`: a bot paddle plays the campaign for N game minutes and

@@ -397,6 +397,7 @@ Both found by `tools/soak.gd` playing Classic from board 37 with a bot paddle, t
 
 | ID | Sev | Defect |
 |---|---|---|
+| D-067 | LOW | **The web build logs 6 WebGL warnings each time a new board is built** (`bindBuffer: element array buffers can not be bound to a different target` and `bufferSubData: no buffer`, three of each). Found in a 4-minute emulated-iPhone session on the live 1.0.5 site. They come from Godot 4.7.2's web renderer as about 50 bricks (plain `ColorRect`s) are freed and 50 made: building a board without any explosions (the dev console's N) gives the same 6, and breaking bricks in play gives none. WebGL skips the refused calls, so nothing crashes, and frames captured right after N and after a full clear show the new board, HUD, ball and paddle drawn correctly. Left to the engine; noted so the warnings are not mistaken for a game fault. |
 | D-064 | LOW | **The simulation RNG advances a different number of times run to run**, so a few suite outputs still vary: the capsule-odds sample counts, a blast's sideways kick and a fuse length. Not traced yet. The likely source is the suite: a headless run renders frames as fast as it can, and checks that wait on frames while play runs see a varying number of physics steps. With `--fixed-fps 60`, two runs instead split where one caught a capsule and the other did not. Checks do not depend on these values. |
 
 ### Measured: long play (2026-12-05)
