@@ -12,7 +12,7 @@ config_version=5
 
 config/name="DX-Ball Godot"
 config/description="An original arcade brick-breaker inspired by DX-Ball"
-config/version="1.0.4"
+config/version="1.0.5"
 run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.7")
 
@@ -25,6 +25,11 @@ window/size/window_width_override=1280
 window/size/window_height_override=960
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+
+[layer_names]
+
+2d_physics/layer_1="world"
+2d_physics/layer_2="balls"
 
 [physics]
 

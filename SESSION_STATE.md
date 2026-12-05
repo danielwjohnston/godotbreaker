@@ -2,7 +2,7 @@
 
 ## Current Objective
 
-**Version 1.0.4: the port is feature-complete.** Classic follows the original
+**Version 1.0.5: the port is feature-complete.** Classic follows the original
 DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
 `docs/FEATURE_PARITY.md` has every row DONE except the original's own sprite
 art, fonts and themes (deliberately not copied) and G2 (input latency,
@@ -10,7 +10,7 @@ unmeasured). Releases are published by `.github/workflows/release.yml` when the
 owner pushes a `v*` tag, or when it is run by hand with a tag name. Published:
 `v0.1.0-alpha.1`, `v1.0.0`, `v1.0.1` (the web build fix, D-058), `v1.0.2`
 (the window fixes, D-060 and D-061), `v1.0.3` (the iPhone browser crash,
-D-062) and `v1.0.4` (D-052, D-063).
+D-062), `v1.0.4` (D-052, D-063) and `v1.0.5` (D-065, D-066).
 
 ## Current Stage
 
@@ -18,11 +18,28 @@ D-062) and `v1.0.4` (D-052, D-063).
 
 ## Last Known Good Commit
 
-Branch `claude/trusting-babbage-cip84e`. Suite: **315 checks, 0 failures** on
+Branch `claude/trusting-babbage-cip84e`. Suite: **319 checks, 0 failures** on
 Godot 4.7.2 (Linux headless), 2026-12-05. The same suite also passes running on
 the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
+
+**2026-12-05 — 1.0.5: two frozen balls, found by soaking each rule set:**
+- `tools/soak.gd` takes a rule set (`classic`, `combo`, `all_new`) and a
+  starting board (`from=37`), counts every engine error, and re-aims on every
+  catch. 40 minutes of each rule set: no engine errors, nothing piles up. All
+  New from board 36 finished the campaign four times; Classic from 37 reached
+  board 50 and the end.
+- D-065: balls bounced off each other (every body was on physics layer 1); the
+  original's never interact. A pair jammed against the top wall for good on
+  board 37. Balls now have their own layer and see only the world.
+- D-066: a ball between the paddle's end and a wall, with no room to pass,
+  hung frozen in every rule set: Godot named the wall, not the paddle that
+  blocked it. As in the original, a falling ball touching the paddle is now a
+  paddle hit.
+- Four new checks. Each fix's check fails without it (the D-066 one in all
+  six rule-set and wall cases). Five 30-minute Classic soaks from board 37
+  afterwards: no frozen ball, no engine errors.
 
 **2026-12-05 — 1.0.4: long-play soak, D-052, D-063:**
 - `tools/soak.gd`: a bot paddle plays the campaign for N game minutes and
@@ -148,7 +165,7 @@ the data packed inside the Windows and macOS builds.
 ## Reproduction
 
 ```
-godot --headless res://scenes/test_runner.tscn        # 315 checks, exit 0
+godot --headless res://scenes/test_runner.tscn        # 319 checks, exit 0
 godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- 40   # leak watch
 godot --path . res://scenes/screenshot_runner.tscn    # writes /tmp/dxshots/*.png
 open -a Godot --args --path .                         # play it
@@ -178,7 +195,7 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Next Actions
 
-1. Owner: replay the browser build on the iPhone after 1.0.3 is live, past
+1. Owner: replay the browser build on the iPhone (1.0.3 or later), past
    board 1, with a pause and resume.
 2. Play the Windows and macOS builds by hand once: CI starts their renderers
    and saves a frame, but no person has played them on real hardware.

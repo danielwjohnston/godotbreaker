@@ -15,6 +15,13 @@ const PlayfieldCfg = preload("res://scripts/playfield.gd")
 const Rules = preload("res://scripts/rules.gd")
 const PLAYFIELD := Rect2(Vector2.ZERO, PlayfieldCfg.SIZE)
 const RADIUS := 5.0
+## Physics layers (named in project.godot). Walls, bricks and the paddle are
+## on the world layer. A ball lives on its own layer and looks only at the
+## world: the original moves every ball on its own, so balls pass through each
+## other. Sharing one layer made them bounce off each other, and a pair could
+## jam against a wall for good (D-065).
+const WORLD_LAYER := 1
+const BALL_LAYER := 2
 ## Two-tone checkered ball, after the classic arcade look. Drawn from generated
 ## geometry -- no reference artwork is copied.
 const BALL_LIGHT := Color(0.96, 0.96, 0.94)
@@ -152,6 +159,8 @@ signal stalled(ball)
 func _ready():
 	add_to_group("ball")
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	collision_layer = BALL_LAYER
+	collision_mask = WORLD_LAYER
 
 	_shape = CircleShape2D.new()
 	_shape.radius = RADIUS * radius_scale
@@ -356,6 +365,17 @@ func _physics_process(delta: float):
 	if not is_active:
 		return
 
+	# The original counts any overlap with the paddle while the ball falls as a
+	# paddle hit, the paddle's ends included. The sweep below only sees the
+	# paddle ahead of the ball. A ball caught between the paddle's end and a
+	# wall, with no room to pass, was blocked by the paddle, but the sweep
+	# named the wall it rested on, so it was never returned and hung there
+	# frozen for as long as the paddle stayed put (D-066).
+	if velocity.y > 0.0:
+		var touched := _touching_paddle()
+		if touched != null and _hit_paddle(touched):
+			return
+
 	# Spin curves the trajectory, then bleeds off.
 	if absf(spin) > 0.01:
 		var mag: float = effective_speed() if Rules.on("modern_speed") else velocity.length()
@@ -380,23 +400,8 @@ func _physics_process(delta: float):
 		remaining = collision.get_remainder()
 
 		if collider is Paddle:
-			paddle_hit.emit(collider.position.x)
-			# The original counts the touch, and may raise the level, before it
-			# decides whether Grab holds the ball.
-			_paddle_touch()
-			if grab_enabled:
-				# Hold the ball WHERE IT LANDED so the paddle can aim the release.
-				park_offset_x = position.x - collider.position.x
-				if not Rules.on("modern_powerups"):
-					var reach: float = collider.paddle_width / 2.0 * CLASSIC_GRAB_REACH
-					park_offset_x = clampf(park_offset_x, -reach, reach)
-				# Grab Paddle: hold the ball so the player can aim the next serve.
-				velocity = Vector2.ZERO
-				is_active = false
-				is_parked = true
-				rest_on_paddle(collider)
+			if _hit_paddle(collider):
 				return
-			_bounce_off_paddle(collider)
 		elif collider is Brick:
 			var pre_bounce := velocity
 			_stamp(collider, pre_bounce)
@@ -510,6 +515,36 @@ func _bounce(normal: Vector2):
 		velocity.y = absf(velocity.y) * signf(normal.y)
 	if Rules.on("english_spin") or Rules.on("smooth_angles"):
 		velocity = _clamp_direction(velocity) * velocity.length()
+
+func _touching_paddle() -> Paddle:
+	"""The paddle, if this ball touches it now."""
+	var p := get_tree().get_first_node_in_group("paddle") as Paddle
+	if p == null or p.get_parent() != get_parent():
+		return null
+	var half := Vector2(p.paddle_width, Paddle.PADDLE_HEIGHT) / 2.0
+	var nearest := position.clamp(p.position - half, p.position + half)
+	return p if position.distance_to(nearest) <= current_radius() + safe_margin else null
+
+func _hit_paddle(paddle: Paddle) -> bool:
+	"""Return the ball from the paddle. True if Grab Paddle holds it instead."""
+	paddle_hit.emit(paddle.position.x)
+	# The original counts the touch, and may raise the level, before it
+	# decides whether Grab holds the ball.
+	_paddle_touch()
+	if grab_enabled:
+		# Hold the ball WHERE IT LANDED so the paddle can aim the release.
+		park_offset_x = position.x - paddle.position.x
+		if not Rules.on("modern_powerups"):
+			var reach: float = paddle.paddle_width / 2.0 * CLASSIC_GRAB_REACH
+			park_offset_x = clampf(park_offset_x, -reach, reach)
+		# Grab Paddle: hold the ball so the player can aim the next serve.
+		velocity = Vector2.ZERO
+		is_active = false
+		is_parked = true
+		rest_on_paddle(paddle)
+		return true
+	_bounce_off_paddle(paddle)
+	return false
 
 func _bounce_off_paddle(paddle):
 	"""Paddle contact steers the ball by impact position.
