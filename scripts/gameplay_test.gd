@@ -92,6 +92,8 @@ func _ready():
 	await _test_powerup_is_collectable()
 	await _test_multiball_spawns_real_balls()
 	await _test_split_ball_caught_on_contact()
+	await _test_balls_pass_through_each_other()
+	await _test_ball_beside_paddle_end()
 	_test_powerup_catalogue()
 	await _test_timed_powerup_effects()
 	await _test_board_powerups()
@@ -718,6 +720,96 @@ func _test_split_ball_caught_on_contact():
 	_check("a capsule cleared as it is caught does not pay out",
 		game.lives == lives_before and not is_instance_valid(late),
 		"lives %d -> %d" % [lives_before, game.lives])
+
+func _test_balls_pass_through_each_other():
+	print("[balls pass through each other]  (two balls jammed against the top wall, found by tools/soak.gd)")
+	# The original moves every ball on its own and never tests one ball
+	# against another; a Split Ball twin starts exactly where its parent is.
+	# Here every body shared one physics layer, so balls bounced off each
+	# other, and a pair could jam against a wall for good (D-065).
+	game.powerup_manager.clear_all()
+	game.ball.position = Vector2(320, 300)
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.velocity = Vector2(0, -320)
+	game.powerup_manager.activate_powerup(load("res://scripts/powerup.gd").Type.SPLIT_BALL)
+	await get_tree().physics_frame
+	var a: Ball = game.ball
+	var b: Ball = game.powerup_manager.extra_balls[0] if not game.powerup_manager.extra_balls.is_empty() else null
+	_check("Split Ball made a second ball to test with", b != null)
+	if b == null:
+		return
+	for x in game.powerup_manager.extra_balls.slice(1):
+		x.is_active = false
+		x.position = Vector2(600, 400)
+	# Head on, in the open strip between the bricks and the paddle.
+	var y: float = game.paddle.position.y - 60.0
+	_fly(a, Vector2(200, y), Vector2(240, 0))
+	_fly(b, Vector2(280, y), Vector2(-240, 0))
+	for i in range(20):
+		await get_tree().physics_frame
+	_check("two balls on a collision course pass through each other",
+		a.velocity.x > 0.0 and b.velocity.x < 0.0 and a.position.x > b.position.x + 40.0,
+		"a %s %s, b %s %s" % [a.position, a.velocity, b.position, b.velocity])
+
+	game.powerup_manager.clear_all()
+	await get_tree().physics_frame
+
+func _test_ball_beside_paddle_end():
+	print("[ball beside the paddle's end]  (a ball frozen between the paddle and a wall, found by tools/soak.gd)")
+	# The original returns a falling ball that touches the paddle anywhere,
+	# its ends included. Here the sweep met the paddle's end but named the
+	# wall the ball rested on, so a ball with no room to pass between the
+	# paddle and a wall hung there frozen (D-066).
+	game.powerup_manager.clear_all()
+	var b: Ball = game.ball
+	var saved_width: float = game.paddle.paddle_width
+	var saved_lives: int = game.lives
+	var frozen: Array = []
+	var caught: Array = []
+	for preset in [Rules.Preset.CLASSIC, Rules.Preset.COMBO, Rules.Preset.ALL_NEW]:
+		Rules.apply_preset(preset)
+		for side in [-1.0, 1.0]:
+			# [gap from the wall, speed toward the paddle]: no room to pass, so
+			# it touches; then 1 px of room, dropping straight down past it.
+			for probe in [[Ball.RADIUS * 2.0, 300.0], [Ball.RADIUS * 2.0 + 1.0, 0.0]]:
+				var gap: float = probe[0]
+				# Park the paddle with its end `gap` px from the wall, and give
+				# the physics server a few steps to put it there.
+				game.paddle.paddle_width = 36.0
+				var centre: float = gap + 18.0
+				if side > 0.0:
+					centre = Playfield.SIZE.x - centre
+				b.is_active = false
+				b.is_parked = false
+				b.grab_enabled = false
+				b.position = Vector2(320, 300)
+				game.paddle.target_x = centre
+				for i in range(4):
+					await get_tree().physics_frame
+				# The ball against the wall at paddle height, heading for the paddle.
+				var wall_x: float = Ball.RADIUS if side < 0.0 else Playfield.SIZE.x - Ball.RADIUS
+				_fly(b, Vector2(wall_x, game.paddle.position.y - 1.0), Vector2(-probe[1] * side, 120.0))
+				for i in range(12):
+					await get_tree().physics_frame
+				var where := "%s gap %.0f %s: %s %s" % [Rules.Preset.keys()[preset], gap,
+					"left" if side < 0.0 else "right", b.position, b.velocity]
+				if probe[1] > 0.0:
+					if not (b.is_active and b.position.y < game.paddle.position.y - 20.0):
+						frozen.append(where)
+				elif not (b.position.y > game.paddle.position.y + 10.0 and b.velocity.y > 0.0):
+					caught.append(where)
+				b.is_active = false
+	Rules.apply_preset(Rules.Preset.ALL_NEW)
+	game.paddle.paddle_width = saved_width
+	game.lives = saved_lives
+	_check("a falling ball touching the paddle's end is returned, even with a wall behind it",
+		frozen.is_empty(), str(frozen))
+	_check("a ball with room to pass the paddle's end still falls past it",
+		caught.is_empty(), str(caught))
+	b.position = Vector2(320, 300)
+	_fly(b, Vector2(320, 300), Vector2(0, -320))
+	await get_tree().physics_frame
 
 func _test_multiball_spawns_real_balls():
 	print("[multiball]")
