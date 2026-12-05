@@ -48,14 +48,15 @@ var _preset_label: Label
 var guide_panel: Control
 var editor
 var _board_generator
+## Full-window backgrounds: the menu's and its two panels'.
+var _backdrops: Array = []
 
 func _ready():
 	# Create background
 	var bg = ColorRect.new()
 	bg.color = Color.BLACK
-	bg.anchor_right = 1.0
-	bg.anchor_bottom = 1.0
 	add_child(bg)
+	_backdrops.append(bg)
 
 	# Copper bars, dot flags and the scroller sit behind everything else.
 	add_child(TitleEffectsScript.new())
@@ -138,6 +139,13 @@ func _ready():
 	editor.play_board.connect(func(level): play_board.emit(level))
 	_refresh_rules_ui()
 
+	# Laid out on the 640x480 field: centre it in whatever window we have.
+	_fit_to_window()
+	get_viewport().size_changed.connect(_fit_to_window)
+
+func _fit_to_window():
+	Playfield.centre_layer(self, _backdrops)
+
 func set_board_generator(gen) -> void:
 	_board_generator = gen
 	editor.setup(gen)
@@ -159,8 +167,8 @@ func _build_guide_panel():
 
 	var bg = ColorRect.new()
 	bg.color = Color(0.03, 0.03, 0.05)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	guide_panel.add_child(bg)
+	_backdrops.append(bg)
 
 	var title := _guide_label("POWER-UPS", 26, Color.WHITE, Vector2(0, 6), Vector2(640, 34))
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -225,8 +233,8 @@ func _build_options_panel():
 
 	var bg = ColorRect.new()
 	bg.color = Color(0.03, 0.03, 0.05)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	options_panel.add_child(bg)
+	_backdrops.append(bg)
 
 	var title = Label.new()
 	title.text = "RULES"

@@ -5,6 +5,7 @@ class_name GameOverScreen
 ## the persistent top-10 table.
 
 const PlayfieldCfg = preload("res://scripts/playfield.gd")
+## Laid out on the logical field; centre_layer() centres it in the window.
 var VIEWPORT: Vector2 = PlayfieldCfg.SIZE
 # Preload rather than referencing the class_name: a newly added script's
 # class_name is not resolvable until Godot rescans.
@@ -20,26 +21,31 @@ var _score_label: Label
 var _prompt: Label
 var _table: Label
 var _hint: Label
+var _bg: ColorRect
 var _initials: String = ""
 
 signal name_submitted(player_name: String, rank: int)
 
 func _ready():
-	VIEWPORT = get_viewport().get_visible_rect().size
 	layer = 20
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
-	var bg := ColorRect.new()
-	bg.color = Color(0.03, 0.03, 0.05, 0.94)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(bg)
+	_bg = ColorRect.new()
+	_bg.color = Color(0.03, 0.03, 0.05, 0.94)
+	_bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_bg)
 
 	_title = _label("GAME OVER", 44, Color(1.0, 0.42, 0.42), 20.0)
 	_score_label = _label("", 22, Color(0.95, 0.95, 1.0), 74.0)
 	_prompt = _label("", 18, Color(1.0, 0.86, 0.3), 108.0)
 	_table = _label("", 14, Color(0.82, 0.86, 0.95), 146.0)
 	_hint = _label("R restart" if Playfield.web else "R restart   ·   Q quit", 14, Color(0.6, 0.64, 0.72), 442.0)
+
+	_fit_to_window()
+	get_viewport().size_changed.connect(_fit_to_window)
+
+func _fit_to_window():
+	PlayfieldCfg.centre_layer(self, [_bg])
 
 func _label(text: String, size: int, colour: Color, y: float) -> Label:
 	var l := Label.new()
