@@ -8,8 +8,8 @@ DX-Ball 1.07 (`docs/RULESETS.md`); this project's remix is a set of addons.
 art, fonts and themes (deliberately not copied) and G2 (input latency,
 unmeasured). Releases are published by `.github/workflows/release.yml` when the
 owner pushes a `v*` tag, or when it is run by hand with a tag name. Published:
-`v0.1.0-alpha.1`, `v1.0.0` and `v1.0.1` (the web build fix, D-058). 1.0.2
-carries the window fixes (D-060, D-061).
+`v0.1.0-alpha.1`, `v1.0.0`, `v1.0.1` (the web build fix, D-058) and `v1.0.2`
+(the window fixes, D-060 and D-061).
 
 ## Current Stage
 
@@ -23,7 +23,14 @@ the data packed inside the Windows and macOS builds.
 
 ## Completed This Session
 
-**2026-12-05 — 1.0.1 published, D-060 found and fixed:**
+**2026-12-05 — 1.0.1 and 1.0.2 published:**
+- `v1.0.2` released the same way. Checked: all five downloads match
+  `SHA256SUMS.txt`; `-- --self-test` in the downloaded Linux build passes 305
+  of 305; it played with real X input under a window manager (score 120, a
+  Wide capsule caught), and with no window manager its frame fills the window;
+  the live Pages site plays in a 1200x700 Chromium window, centred, with no
+  errors. CI ran the same frame check in the exported programs: Windows 800x600,
+  macOS 1024x645 (menu centred), Linux 1120x840.
 - PR #5 merged; `v1.0.1` published by running the release workflow by hand
   (this session's git access cannot push tags). Checked: all five downloads
   match `SHA256SUMS.txt`; `-- --self-test` in the downloaded Linux build passes
@@ -141,12 +148,10 @@ ESC/P = pause · R = restart · Q = quit
 
 ## Next Actions
 
-1. After merging, release `v1.0.2`: Actions → Release → Run workflow on
-   `main` with tag `v1.0.2` (or push the tag). Then check the downloads.
-2. Play the Windows and macOS builds by hand once: CI starts their renderers
+1. Play the Windows and macOS builds by hand once: CI starts their renderers
    and saves a frame, but no person has played them on real hardware.
-3. D-052 — make timers count physics time so the suite is bit-reproducible.
-4. Re-run the gauntlet (three critics) on the two rule sets.
+2. D-052 — make timers count physics time so the suite is bit-reproducible.
+3. Re-run the gauntlet (three critics) on the two rule sets.
 
 ## Do Not Forget
 
