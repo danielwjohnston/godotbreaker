@@ -18,11 +18,11 @@ with the modern feel) or **All New** (every addon). See
 
 ## Project Status
 
-**Version 1.0.3 — feature-complete port.** The original's rules (Classic), its
+**Version 1.0.4 — feature-complete port.** The original's rules (Classic), its
 brick types, power-ups, scoring and anti-stall, a 50-board campaign with an
 ending, high scores, saved progress, music, a power-up guide, a rules screen,
 the board editor and the title's demo-scene dressing are all in, and every rule
-is asserted by the test suite (311 checks). Builds export for Windows, Linux,
+is asserted by the test suite (315 checks). Builds export for Windows, Linux,
 macOS and the web. See [SESSION_STATE.md](SESSION_STATE.md) and
 [docs/FEATURE_PARITY.md](docs/FEATURE_PARITY.md).
 
@@ -128,7 +128,8 @@ Needs Godot 4.7.2 and, for exports, its export templates.
 
 ```bash
 godot -e                                             # open in the editor
-godot --headless res://scenes/test_runner.tscn       # the suite: 311 checks
+godot --headless res://scenes/test_runner.tscn       # the suite: 315 checks
+godot --headless --fixed-fps 60 --path . --script res://tools/soak.gd -- 40   # 40 min of bot play: leak watch
 godot --headless --path . --export-release "macOS"   build/macOS/DX-Ball.zip
 godot --headless --path . --export-release "Windows Desktop" build/Windows/DX-Ball.exe
 godot --headless --path . --export-release "Linux"   build/Linux/DX-Ball.x86_64

@@ -180,6 +180,10 @@ func _within_catch(paddle) -> bool:
 	return absf(position.x - paddle.position.x) <= reach
 
 func _collect():
+	# A catch finished after the physics step (D-063) must not land if the
+	# capsule was cleared in that step: a lost life or a new board.
+	if is_queued_for_deletion():
+		return
 	is_falling = false
 	collected.emit(powerup_type)
 	queue_free()
@@ -190,4 +194,9 @@ func _on_body_entered(body):
 	# The straight-falling (remixed) capsule is caught on any paddle contact;
 	# the classic one waits for _physics_process's inset check.
 	if body.is_in_group("paddle") and Rules.on("straight_capsules"):
-		_collect()
+		# This is a physics callback. The power-up may add bodies (Split Ball's
+		# balls), which the physics server refuses mid-step, so the catch
+		# completes once the step is over (D-063). Stop falling now so it
+		# cannot be caught twice.
+		is_falling = false
+		_collect.call_deferred()

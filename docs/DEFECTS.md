@@ -350,7 +350,6 @@ verdicts; they are recorded as failures, not as clean results.
 
 | ID | Sev | Defect |
 |---|---|---|
-| D-052 | LOW | **The suite is not bit-reproducible run to run** even with D-051 fixed: respawn and transition timers count process time, so two runs of the same code print different scores from the life-loss tests onward. Checks do not depend on exact scores there, but a bit-exact regression diff is not possible yet. |
 | D-053 | LOW | **Remixed Grab release restarts the ball at serve speed** (`launch()` resets the modern speed), which undercuts "hold a fast ball to aim it". Kept, so All New stays exactly the old rules; Classic keeps the speed level, as the original does. |
 
 ## Fixed while finishing the port (2026-12-01)
@@ -377,3 +376,20 @@ verdicts; they are recorded as failures, not as clean results.
 | ID | Sev | Defect |
 |---|---|---|
 | D-062 | HIGH | **The browser build crashed on iPhone a brick or two into a game.** Safari showed "A problem repeatedly occurred". The audio manager re-sent the pause state to the music every frame, from `_process`. On desktop that is harmless. In the web build (Godot 4.7.2, sample playback) every "not paused" restarts the sound on a new Web Audio buffer source and only disconnects the old one, which plays on silently and restarts itself when it ends. So a game piled up one music source a frame, never stopped, until iOS killed the page. Measured on the live 1.0.2 site in Chromium under iPhone emulation: 291 sources still playing 30 s into a game, rising about 9 a second at the emulator's frame rate (60 or 120 a second on a phone). Chromium has the headroom; Safari does not. The music and fuse-hum players now pause with the game (`PROCESS_MODE_PAUSABLE`), so the engine tells them once each way. A tune picked at the pause screen (F5, F6) waits for play to resume. A paused fuse hum is held and can still be stopped. Asserted: `nothing re-sends the pause to the music every frame`, plus pause checks for a tune picked while paused and for the hum. Each of four mutants is caught. With the fix, the same emulated game holds one music source for 40 s; pausing mid-game takes it to none and resuming back to one. |
+
+## Fixed after the 1.0.3 release (2026-12-05)
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-052 | LOW | **Two runs of the suite drifted apart from the life-loss tests on** (found during the Classic work). After a lost life the next ball is served 0.6 s later (0.3 s with the dev console's invincibility), and a cleared board moves on after a short pause. Those waits ran on frame time, so each ended between two physics steps, wherever the frames happened to fall: one step early in one run, one late in the next, and every score after that differed. They now count physics steps, so the serve comes on the same step every run. Two suite runs now print the same scores throughout; before, they differed by 8 points from the first lost life on. Asserted: `the serve after a lost life comes 0.6 s of play later, to the step` (36 steps at 60 Hz). With the old timer it is 37, in 3 runs of 3. Not yet bit-identical: the simulation RNG still advances a different number of times run to run, so the capsule-odds sample counts, one blast's sideways kick and one fuse length still vary (D-064). |
+| D-063 | LOW | **Catching Split Ball under Combo or All New logged 16 engine errors.** The straight-falling capsule is caught from the paddle contact callback, which runs inside the physics step. Split Ball added its balls there, and the physics server refused to set up their shapes ("Can't change this state while flushing queries"). The balls still played, since the refused settings were the defaults, but every such catch printed errors, in a browser to the console. Classic catches from `_physics_process` and was never affected: a 40-minute Classic soak logged none. The catch now completes once the step is over, and a capsule cleared in that step (a lost life, a new board) does not pay out. It surfaced because a fixed-fps suite run happened to let a Split Ball capsule reach the paddle. Asserted, with a `Logger` that collects engine errors: `and the engine logs no errors doing it` (16 errors without the fix) and `a capsule cleared as it is caught does not pay out` (an extra life without the guard). The suite's world-reset helper now also clears falling capsules, as the game does for a new board. Without that, the deferred catch sometimes landed on the fresh board (2 runs in 8). |
+
+## OPEN — found after the 1.0.3 release
+
+| ID | Sev | Defect |
+|---|---|---|
+| D-064 | LOW | **The simulation RNG advances a different number of times run to run**, so a few suite outputs still vary: the capsule-odds sample counts, a blast's sideways kick and a fuse length. Not traced yet. The likely source is the suite: a headless run renders frames as fast as it can, and checks that wait on frames while play runs see a varying number of physics steps. With `--fixed-fps 60`, two runs instead split where one caught a capsule and the other did not. Checks do not depend on these values. |
+
+### Measured: long play (2026-12-05)
+
+A bot paddle that follows the ball played the campaign for 40 minutes of game time (17 boards, two games) with the editor build. Object and node counts rose and fell with each board and returned to the same level, with no orphan nodes. 379 short games back to back raised static memory from 37.5 to 47.2 MB, in doubling steps. A plain 600-node scene reloaded the same way shows the same steps, so the growth is the engine's (about 17 bytes per object created), not this game's. In real play that is about 2 MB in 40 minutes. The release binary does not run outside scripts (`--script`), so the steps were measured in the editor build only.

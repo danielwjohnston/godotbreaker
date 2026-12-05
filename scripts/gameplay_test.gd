@@ -87,9 +87,11 @@ func _ready():
 	await _test_rally_destroys_bricks()
 	_test_continuous_invariants()
 	await _test_life_loss_is_single()
+	await _test_waits_count_play_time()
 	_test_paddle_resize_affects_collision()
 	await _test_powerup_is_collectable()
 	await _test_multiball_spawns_real_balls()
+	await _test_split_ball_caught_on_contact()
 	_test_powerup_catalogue()
 	await _test_timed_powerup_effects()
 	await _test_board_powerups()
@@ -533,6 +535,28 @@ func _test_continuous_invariants():
 
 # ------------------------------------------------------------------ life loss
 
+func _test_waits_count_play_time():
+	print("[waits count play time]  (D-052: the same game every run)")
+	# After a lost life the next ball is served 0.6 s of play later. That wait
+	# ran on frame time, so it ended between two physics steps, wherever the
+	# frames happened to fall: one step early in one run, one late in the
+	# next, and from there the whole game differed. Counted in physics steps
+	# it ends on the same step every time.
+	game.lives = 3
+	game.ball.is_active = false
+	game.ball.is_parked = false
+	game.ball.velocity = Vector2.ZERO
+	await get_tree().physics_frame
+	game.lose_life()   # returns at its wait
+	var steps := 0
+	while not game.ball.is_parked and steps < 200:
+		await get_tree().physics_frame
+		steps += 1
+	var expected: int = roundi(0.6 * Engine.physics_ticks_per_second)
+	_check("the serve after a lost life comes 0.6 s of play later, to the step",
+		steps == expected, "%d physics steps, expected %d" % [steps, expected])
+	game.lives = 3
+
 func _test_life_loss_is_single():
 	print("[lives]")
 	game.powerup_manager.clear_all()
@@ -629,6 +653,71 @@ func _test_powerup_is_collectable():
 
 	if is_instance_valid(cap):
 		cap.queue_free()
+
+class EngineErrors extends Logger:
+	## Collects the errors the engine logs while it is installed.
+	var lines: Array[String] = []
+	var _lock := Mutex.new()
+	func _log_error(function: String, _file: String, _line: int, code: String,
+			rationale: String, _editor_notify: bool, _error_type: int,
+			_script_backtraces: Array[ScriptBacktrace]) -> void:
+		_lock.lock()
+		lines.append("%s: %s" % [function, rationale if rationale != "" else code])
+		_lock.unlock()
+	func _log_message(_message: String, _error: bool) -> void:
+		pass
+
+func _test_split_ball_caught_on_contact():
+	print("[split ball caught on contact]  (Combo and All New catch a capsule mid physics step)")
+	# The straight-falling capsule is collected from the paddle contact
+	# callback, inside the physics step. Split Ball then added its balls there,
+	# and the physics server refused to set their shapes up, logging an error
+	# for each (D-063). It only showed in a run whose timing let the capsule
+	# reach the paddle.
+	var PU = load("res://scripts/powerup.gd")
+	game.powerup_manager.clear_all()
+	game.ball.position = Vector2(320, 300)
+	game.ball.is_parked = false
+	game.ball.is_active = true
+	game.ball.velocity = Vector2(0, -320)
+	game.paddle.target_x = 320.0
+	await get_tree().physics_frame
+	var errors := EngineErrors.new()
+	OS.add_logger(errors)
+	var cap = PU.new()
+	cap.setup(PU.Type.SPLIT_BALL)
+	cap.position = Vector2(game.paddle.position.x, game.paddle.position.y - 40.0)
+	cap.collected.connect(game.powerup_manager.activate_powerup)
+	game.playfield.add_child(cap)
+	for i in range(40):
+		await get_tree().physics_frame
+		if not is_instance_valid(cap):
+			break
+	await get_tree().physics_frame
+	OS.remove_logger(errors)
+	var extra: int = game.powerup_manager.extra_balls.size()
+	_check("catching Split Ball adds its balls", extra >= 1, "%d extra balls" % extra)
+	_check("and the engine logs no errors doing it", errors.lines.is_empty(),
+		"%d: %s" % [errors.lines.size(), errors.lines.slice(0, 2)])
+	game.powerup_manager.clear_all()
+	await get_tree().physics_frame
+
+	# The catch now completes after the step. A capsule cleared in that same
+	# step (the ball lost, the board done) must stay cleared.
+	var lives_before: int = game.lives
+	var late = PU.new()
+	late.setup(PU.Type.EXTRA_LIFE)
+	late.position = Vector2(game.paddle.position.x, game.paddle.position.y - 200.0)
+	late.collected.connect(game.powerup_manager.activate_powerup)
+	game.playfield.add_child(late)
+	await get_tree().physics_frame
+	late._on_body_entered(game.paddle)
+	game._clear_falling_powerups()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_check("a capsule cleared as it is caught does not pay out",
+		game.lives == lives_before and not is_instance_valid(late),
+		"lives %d -> %d" % [lives_before, game.lives])
 
 func _test_multiball_spawns_real_balls():
 	print("[multiball]")
@@ -840,6 +929,9 @@ func _world_snapshot() -> Dictionary:
 
 func _reset_world_for_powerup_probe():
 	game.powerup_manager.clear_all()
+	# As the game does for a new board: a capsule still falling, or caught in
+	# this step and not yet collected, must not pay out on the fresh board.
+	game._clear_falling_powerups()
 	for b in _live_bricks():
 		b.free()
 	game.current_level = 1

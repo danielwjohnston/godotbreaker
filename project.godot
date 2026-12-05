@@ -12,7 +12,7 @@ config_version=5
 
 config/name="DX-Ball Godot"
 config/description="An original arcade brick-breaker inspired by DX-Ball"
-config/version="1.0.3"
+config/version="1.0.4"
 run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.7")
 
