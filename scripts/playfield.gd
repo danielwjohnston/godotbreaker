@@ -52,3 +52,17 @@ static func loss_threshold() -> float:
 static func origin_in(viewport: Vector2) -> Vector2:
 	"""Top-left of the logical field, centred in a viewport of any shape."""
 	return ((viewport - SIZE) * 0.5).floor()
+
+static func centre_layer(layer: CanvasLayer, backdrops: Array) -> void:
+	"""Centre a screen laid out in LOGICAL coordinates, and stretch its
+	backdrops over the whole window. Call it again whenever the viewport
+	changes size. Without it a window that is not 4:3 (one macOS shrank to fit
+	a small screen, or one the player resized) left the screen pinned to the
+	top-left with bare space beside it (D-061). A backdrop's parent must sit
+	at the layer's origin."""
+	var viewport := layer.get_viewport().get_visible_rect().size
+	layer.offset = origin_in(viewport)
+	for b in backdrops:
+		b.set_anchors_preset(Control.PRESET_TOP_LEFT)
+		b.position = -layer.offset
+		b.size = viewport

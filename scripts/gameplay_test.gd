@@ -127,6 +127,7 @@ func _ready():
 	await _test_classic_rally()
 	await _test_combo_rally()
 	await _test_campaign_ends()
+	await _test_window_shapes()
 	await _test_web_build()
 	_test_self_test_switch()
 
@@ -2593,6 +2594,54 @@ func _report():
 			print("  - %s" % f)
 		print("\nRESULT: FAIL\n")
 		get_tree().quit(1)
+
+func _covers(c: Control, area: Vector2) -> bool:
+	"""True if `c` spans exactly the visible window (in logical units)."""
+	return Rect2(c.get_global_transform_with_canvas().origin, c.size) == Rect2(Vector2.ZERO, area)
+
+func _test_window_shapes():
+	print("[layout]  (screens centre themselves in a window of any shape)")
+	var window := get_window()
+	var was := window.size
+	var menu = game.main_menu
+	var over = game.game_over_screen
+	var arcade: Button = null
+	for c in menu.get_children():
+		if c is Button and c.text == "Arcade Mode":
+			arcade = c
+
+	# Wider than 4:3: what macOS leaves when it shrinks a window that does not
+	# fit a small screen, or what a player gets by resizing (D-061).
+	window.size = Vector2i(1600, 960)
+	await get_tree().process_frame
+	var vp := get_viewport().get_visible_rect().size
+	var mid: Vector2 = arcade.get_global_transform_with_canvas() * (arcade.size / 2.0)
+	_check("layout: a wide window centres the title menu",
+		vp.x > Playfield.SIZE.x and is_equal_approx(mid.x, vp.x / 2.0),
+		"window %s, Arcade Mode centre %s" % [vp, mid])
+	_check("layout: the menu's backgrounds cover a wide window",
+		menu._backdrops.size() == 3 and menu._backdrops.all(func(b): return _covers(b, vp)))
+	_check("layout: a wide window centres the game-over screen and its backdrop covers it",
+		over.offset == Playfield.origin_in(vp) and _covers(over._bg, vp), str(over.offset))
+
+	window.size = Vector2i(1280, 1280)
+	await get_tree().process_frame
+	vp = get_viewport().get_visible_rect().size
+	mid = arcade.get_global_transform_with_canvas() * (arcade.size / 2.0)
+	_check("layout: a tall window centres the title menu",
+		vp.y > Playfield.SIZE.y and menu.offset == Playfield.origin_in(vp) \
+			and is_equal_approx(mid.x, vp.x / 2.0) and _covers(menu._backdrops[0], vp),
+		"window %s, offset %s" % [vp, menu.offset])
+
+	window.size = Vector2i(1280, 960)
+	await get_tree().process_frame
+	vp = get_viewport().get_visible_rect().size
+	_check("layout: a 4:3 window puts the screens at the origin",
+		menu.offset == Vector2.ZERO and over.offset == Vector2.ZERO and _covers(menu._backdrops[0], vp),
+		"window %s, menu %s, game over %s" % [vp, menu.offset, over.offset])
+
+	window.size = was
+	await get_tree().process_frame
 
 func _test_web_build():
 	print("[web build]  (a browser tab cannot confine the pointer or quit)")
